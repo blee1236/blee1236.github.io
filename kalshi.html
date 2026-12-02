@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalshi Whales — Bennett Lee</title>
+<meta name="description" content="Live feed of large orders on Kalshi, with phone alerts.">
+<link rel="stylesheet" href="whales.css">
+</head>
+<body data-venue="Kalshi">
+<nav class="site-nav" aria-label="Main"><div class="in">
+  <a class="brand" href="index.html">Bennett <span>Lee</span></a>
+  <ul>
+    <li><a href="index.html#education">Education</a></li>
+    <li><a href="index.html#experience">Experience</a></li>
+    <li><a href="index.html#additional">Additional</a></li>
+    <li><a href="research.html">Research</a></li>
+    <li><a href="dashboard.html">Dashboard</a></li>
+    <li><a href="movers.html">Movers</a></li>
+    <li><a href="rollins.html">Rollins</a></li>
+    <li><a class="active" href="whales.html">Whales</a></li>
+    <li><a href="jobs.html">Jobs</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+    <li><a class="cta" href="Lee_Bennett_Resume_2026.pdf" target="_blank" rel="noopener">Resume ↓</a></li>
+  </ul>
+</div></nav>
+
+<main class="wrap">
+  <nav class="venue-tabs" aria-label="Venue">
+    <a href="whales.html">Polymarket</a>
+    <a href="kalshi.html" aria-current="page">Kalshi</a>
+  </nav>
+  <header class="hero">
+    <div>
+      <h1>Kalshi whale watch</h1>
+      <p>Large Kalshi orders as they trade, refreshed every 15 seconds. Kalshi doesn't publish who traded, so orders are anonymous. Fills are grouped back into whole orders.</p>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill" id="status" role="status"><span class="dot"></span><span id="statusText">Connecting…</span></span>
+    <button class="btn" id="pauseBtn" type="button" aria-pressed="false">Pause</button>
+  </header>
+
+  <section class="filters" aria-label="Filters">
+    <label>Minimum bet
+      <select id="minSize"><option value="500">$500</option><option value="1000">$1k</option><option value="2500">$2.5k</option><option value="5000">$5k</option><option value="10000">$10k</option><option value="25000">$25k</option></select>
+    </label>
+    <label>Side
+      <select id="side"><option value="">Yes &amp; No</option><option value="Yes">Yes only</option><option value="No">No only</option></select>
+    </label>
+    <label><input type="checkbox" id="hideSports" checked> Hide sports &amp; esports</label>
+    <label><input type="checkbox" id="hideCrypto" checked> Hide 15-minute &amp; up/down markets</label>
+    <label><input type="checkbox" id="hideSure" checked> Hide near-certain (≥97¢ or ≤3¢)</label>
+  </section>
+
+  <section class="strip" aria-label="Summary">
+    <div class="kpi"><div class="l">Whale bets shown</div><div class="v num" id="kCount">–</div><div class="s" id="kSpan">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Whale money</div><div class="v num" id="kVol">–</div><div class="s" id="kSplit">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Largest bet</div><div class="v num" id="kMax">–</div><div class="s" id="kMaxMkt">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Most whale money</div><div class="v" id="kTop">–</div><div class="s num" id="kTopV">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Markets</div><div class="v num" id="kMarkets">–</div><div class="s" id="kBlocks">&nbsp;</div></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" id="feed" aria-labelledby="feedH">
+      <h2 id="feedH">Live whale feed <span class="src">Kalshi public data · via relay</span></h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>When</th><th>Market</th><th>Bet</th><th class="r">Price</th><th class="r">Size</th><th class="hide-sm">Contracts</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="6" class="empty">Loading the latest large trades…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="flowH">
+        <h2 id="flowH">Where the whale money is going</h2>
+        <div class="body"><div class="bars" id="flow"><div class="empty">Waiting for trades…</div></div>
+          <p class="note"><span class="up">■</span> Yes &nbsp; <span class="down">■</span> No, across the orders in the feed.</p></div>
+      </section>
+      <section class="panel" aria-labelledby="abH">
+        <h2 id="abH">About this feed</h2>
+        <div class="body">
+          <p style="margin-top:0">Kalshi doesn't let web pages read its trades directly, so a small Cloudflare relay fetches its public trade data and passes along the big orders. 15-minute crypto markets and parlays are skipped.</p>
+          <p class="note">The relay only remembers a few minutes, so this page keeps the last 6 hours of orders in your browser. The feed fills in while the page is open. Kalshi whale orders tend to be smaller than Polymarket's; $1k–$5k is a good minimum.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel" id="alerts" aria-labelledby="alH">
+      <h2 id="alH">Alerts</h2>
+      <div class="body">
+        <div class="field">
+          <label for="topic">Your ntfy topic (stays in this browser only)</label>
+          <div class="row"><input id="topic" type="text" autocomplete="off" spellcheck="false" placeholder="your-private-topic-name" style="flex:1;min-width:180px">
+          <button class="btn" type="button" id="saveTopic">Save</button><button class="btn" type="button" id="testPush">Send test</button></div>
+        </div>
+        <div class="field">
+          <label for="alertMin">Alert me on bets of at least</label>
+          <select id="alertMin"><option value="5000">$5k</option><option value="10000">$10k</option><option value="25000">$25k</option><option value="50000">$50k</option><option value="100000">$100k</option><option value="250000">$250k</option><option value="500000">$500k</option></select>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="browserNotify"> Desktop notifications while this page is open</label>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <label><input type="checkbox" id="pagePush"> Also push to my phone from this page</label>
+        </div>
+        <p class="note">Leave the phone push off if the 24/7 job below is set up, or you'll get every alert twice.</p>
+        <h3 style="font-size:13px;margin:16px 0 0">Recent Kalshi alerts on your topic (last 12 hours)</h3>
+        <div class="hist" id="hist"><div class="muted">Save your ntfy topic to see alerts from the 24/7 job here.</div></div>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="setupH">
+        <h2 id="setupH">24/7 phone &amp; email alerts</h2>
+        <div class="body">
+          <p style="margin-top:0">A GitHub Action checks Polymarket and Kalshi every 5 minutes, even when this page is closed, and pushes new whale bets to your phone.</p>
+          <ol class="steps">
+            <li>Install the free <b>ntfy</b> app (iOS or Android) and subscribe to a hard-to-guess topic name.</li>
+            <li>In GitHub → repo <b>Settings → Secrets and variables → Actions</b>, add the secret <code>NTFY_TOPIC</code> with that name.</li>
+            <li>Optional email digest: add <code>SMTP_USER</code>, <code>SMTP_PASS</code> (a Gmail app password) and <code>ALERT_EMAIL</code>.</li>
+            <li>Optional thresholds (repo <b>Variables</b>): <code>PM_MIN</code> (default 50000) and <code>KALSHI_MIN</code> (default 25000).</li>
+          </ol>
+          <p class="note">GitHub runs scheduled jobs every 5–15 minutes, so the job's alerts lag the live feed by a few minutes.</p>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="kH">
+        <h2 id="kH">Kalshi links</h2>
+        <div class="body links">
+          <a href="https://kalshi.com/markets" target="_blank" rel="noopener">Kalshi markets ↗</a>
+          <a href="https://docs.kalshi.com/" target="_blank" rel="noopener">Kalshi API docs ↗</a>
+          <a href="whales.html">Polymarket whale watch →</a>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer>Data: Kalshi public market data, relayed by a Cloudflare Worker. Order size is contracts × price paid. Not investment advice.</footer>
+</main>
+<script src="whales.js"></script>
+</body>
+</html>

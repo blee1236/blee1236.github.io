@@ -1,0 +1,45 @@
+# Scans S&P 500 + major ETF option chains for large / unusual activity and
+# commits data/options_flow.json, which options.html reads. No secrets needed.
+name: Update options flow
+
+on:
+  schedule:
+    # Every 30 min, Mon–Fri, 13:00–21:30 UTC (covers 9:30am–4pm New York in both EST and EDT)
+    - cron: "10,40 13-21 * * 1-5"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: options-flow
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet yfinance
+
+      - name: Scan option chains
+        run: python scripts/options_flow.py
+
+      - name: Commit if changed
+        run: |
+          git add data/options_flow.json
+          if git diff --cached --quiet -- data/options_flow.json; then
+            echo "No changes."
+            exit 0
+          fi
+          git config user.name "options-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update options flow ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push

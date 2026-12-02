@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Options Flow — Bennett Lee</title>
+<meta name="description" content="Large and unusual options activity across the S&P 500 and major ETFs.">
+<style>
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --surface2:#f0f2f5; --ink:#15181d; --muted:#626a75; --line:#e2e5ea;
+  --accent:#1D4F91; --up:#0f8a4f; --down:#cc2f3a; --flat:#8a929c;
+  --up-soft:rgba(15,138,79,.12); --down-soft:rgba(204,47,58,.11); --acc-soft:rgba(29,79,145,.1);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e1116; --surface:#151a21; --surface2:#1b212a; --ink:#e6e9ee; --muted:#8d96a3; --line:#252c36;
+  --accent:#7aa7ff; --up:#35c27e; --down:#ff5c66; --flat:#7c8591;
+  --up-soft:rgba(53,194,126,.16); --down-soft:rgba(255,92,102,.15); --acc-soft:rgba(122,167,255,.14);
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --surface:#151a21; --surface2:#1b212a; --ink:#e6e9ee; --muted:#8d96a3; --line:#252c36;
+  --accent:#7aa7ff; --up:#35c27e; --down:#ff5c66; --flat:#7c8591;
+  --up-soft:rgba(53,194,126,.16); --down-soft:rgba(255,92,102,.15); --acc-soft:rgba(122,167,255,.14);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+a{color:var(--accent)}
+.num{font-variant-numeric:tabular-nums}
+.up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--muted)}
+button,input,select{font:inherit;color:var(--ink)}
+.wrap{max-width:1440px;margin:0 auto;padding:18px 16px 48px}
+.tabs{display:inline-flex;gap:4px;background:var(--surface2);border-radius:999px;padding:3px;margin-bottom:12px}
+.tabs a{padding:5px 14px;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:600;font-size:13px}
+.tabs a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tabs a:hover{color:var(--ink)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:14px}
+header h1{font-size:20px;margin:0;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--surface2);color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--flat)}
+.pill.live .dot{background:var(--up);box-shadow:0 0 0 3px var(--up-soft)}
+.spacer{flex:1}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.kpi .l{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.split{display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:6px;background:var(--surface2)}
+.split i{display:block;height:100%}
+.filters{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:14px}
+.filters label{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.filters select,.filters input[type=search]{background:var(--surface2);border:1px solid var(--line);border-radius:7px;padding:4px 8px}
+.filters input[type=search]{width:110px;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.panel h2{margin:0;padding:12px 14px;font-size:15px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel h2 small{font-weight:400;color:var(--muted);font-size:12px}
+.panel .body{padding:12px 14px}
+.tablewrap{overflow-x:auto;max-height:78vh;overflow-y:auto}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th,td{padding:7px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+thead th{position:sticky;top:0;background:var(--surface);z-index:1;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+th.l,td.l{text-align:left}
+th[data-sort]{cursor:pointer;user-select:none}
+th[data-sort]:hover{color:var(--ink)}
+th.on{color:var(--accent)}
+tbody tr:hover{background:var(--surface2)}
+td.empty{text-align:center;color:var(--muted);padding:28px}
+.tk b{font-size:14px}
+.tk small{display:block;color:var(--muted);font-size:11px;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.tk a{color:inherit;text-decoration:none}
+.tk a:hover b{color:var(--accent)}
+.ct{display:inline-block;font-weight:700;font-size:11px;padding:1px 7px;border-radius:5px;margin-right:6px}
+.ct.C{background:var(--up-soft);color:var(--up)} .ct.P{background:var(--down-soft);color:var(--down)}
+.prem{font-weight:700}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--surface2);color:var(--muted)}
+.tag.ask{background:var(--acc-soft);color:var(--accent)}
+.tag.hot{background:var(--acc-soft);color:var(--accent)}
+.bars{display:flex;flex-direction:column;gap:7px}
+.bar{display:grid;grid-template-columns:52px 1fr 64px;gap:8px;align-items:center;font-size:12px;cursor:pointer;border-radius:6px;padding:2px 4px;margin:0 -4px;background:none;border:0;text-align:left;width:calc(100% + 8px)}
+.bar:hover,.bar.sel{background:var(--surface2)}
+.bar b{font-size:13px}
+.bar .track{display:flex;height:10px;border-radius:3px;overflow:hidden;background:var(--surface2)}
+.bar .track i{display:block;height:100%}
+.bar .v{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+.note{color:var(--muted);font-size:12px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.how p{margin:0 0 8px}
+.how p:last-child{margin:0}
+footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:6px 16px}
+.site-nav{position:sticky;top:0;z-index:15;background:#0C2340;border-bottom:3px solid #B9D9EB}
+.site-nav .in{max-width:1440px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.site-nav .brand{color:#fff;font-weight:700;text-decoration:none;font-size:15px}
+.site-nav .brand span{color:#B9D9EB}
+.site-nav ul{display:flex;gap:16px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
+.site-nav a{color:#DCE9F3;text-decoration:none;font-size:14px;font-weight:500;padding-bottom:2px;border-bottom:2px solid transparent}
+.site-nav a:hover,.site-nav a.active{color:#fff;border-bottom-color:#B9D9EB}
+.site-nav a.cta{background:#B9D9EB;color:#0C2340;font-weight:700;padding:3px 12px;border-radius:999px;border:0}
+@media (max-width:1100px){ .grid{grid-template-columns:1fr} }
+@media (max-width:640px){ header h1{font-size:18px} .hide-sm{display:none} }
+</style>
+</head>
+<body>
+<nav class="site-nav" aria-label="Main"><div class="in">
+  <a class="brand" href="index.html">Bennett <span>Lee</span></a>
+  <ul>
+    <li><a href="index.html#education">Education</a></li>
+    <li><a href="index.html#experience">Experience</a></li>
+    <li><a href="index.html#additional">Additional</a></li>
+    <li><a href="research.html">Research</a></li>
+    <li><a href="dashboard.html">Dashboard</a></li>
+    <li><a class="active" href="movers.html">Movers</a></li>
+    <li><a href="rollins.html">Rollins</a></li>
+    <li><a href="whales.html">Whales</a></li>
+    <li><a href="jobs.html">Jobs</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+    <li><a class="cta" href="Lee_Bennett_Resume_2026.pdf" target="_blank" rel="noopener">Resume ↓</a></li>
+  </ul>
+</div></nav>
+
+<main class="wrap">
+  <nav class="tabs" aria-label="Movers view">
+    <a href="movers.html">Stocks</a>
+    <a href="options.html" aria-current="page">Options flow</a>
+  </nav>
+  <header>
+    <h1>Options flow</h1>
+    <span class="pill" id="status" role="status"><span class="dot"></span><span id="statusText">Loading…</span></span>
+    <span class="spacer"></span>
+    <button class="btn" id="refresh" type="button">Refresh</button>
+    <button class="btn" id="theme" type="button" title="Toggle theme" aria-label="Toggle theme">◐</button>
+  </header>
+
+  <section class="strip" aria-label="Summary">
+    <div class="kpi"><div class="l">Call premium today</div><div class="v num up" id="kCall">–</div><div class="s" id="kCallS">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Put premium today</div><div class="v num down" id="kPut">–</div><div class="s" id="kPutS">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Call / put premium</div><div class="v num" id="kRatio">–</div><div class="split" id="kSplit"></div></div>
+    <div class="kpi"><div class="l">Largest position shown</div><div class="v num" id="kMax">–</div><div class="s" id="kMaxS">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Most options money</div><div class="v" id="kTop">–</div><div class="s num" id="kTopS">&nbsp;</div></div>
+  </section>
+
+  <section class="filters" aria-label="Filters">
+    <label>Min premium
+      <select id="fMin"><option value="100000">$100k</option><option value="250000">$250k</option><option value="500000">$500k</option><option value="1000000">$1M</option><option value="5000000">$5M</option></select>
+    </label>
+    <label>Type
+      <select id="fType"><option value="">Calls &amp; puts</option><option value="C">Calls</option><option value="P">Puts</option></select>
+    </label>
+    <label>Expiring within
+      <select id="fDte"><option value="45">45 days</option><option value="30">30 days</option><option value="7">7 days</option><option value="1">0–1 day</option></select>
+    </label>
+    <label>Ticker <input type="search" id="fSym" placeholder="All" autocomplete="off" spellcheck="false" maxlength="6"></label>
+    <label><input type="checkbox" id="fZero" checked> Hide same-day expiries</label>
+    <label><input type="checkbox" id="fUnusual" checked> Unusual only (volume &gt; open interest)</label>
+    <label><input type="checkbox" id="fItm" checked> Hide in-the-money &gt;10%</label>
+    <label><input type="checkbox" id="fAsk"> Filled near the ask only</label>
+    <label><input type="checkbox" id="fEtf" checked> Include ETFs</label>
+  </section>
+
+  <div class="grid">
+    <section class="panel" aria-labelledby="tblH">
+      <h2 id="tblH">Large options positions <small id="count"></small></h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th class="l">Ticker</th><th class="l">Contract</th><th data-sort="dte">DTE</th>
+            <th data-sort="p">Premium</th><th data-sort="v">Volume</th><th data-sort="oi">Open int.</th><th data-sort="r">Vol/OI</th>
+            <th>Last</th><th class="l">Fill</th><th data-sort="iv" class="hide-sm">IV</th><th data-sort="otm">OTM</th><th data-sort="t" class="hide-sm">Last trade</th>
+          </tr></thead>
+          <tbody id="rows"><tr><td colspan="12" class="empty">Loading today's options flow…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="tkH">
+        <h2 id="tkH">Calls vs puts by ticker</h2>
+        <div class="body">
+          <div class="bars" id="bars"></div>
+          <p class="note" style="margin:10px 0 0"><span class="up">■</span> call premium &nbsp; <span class="down">■</span> put premium, all contracts traded today. Click a ticker to filter.</p>
+        </div>
+      </section>
+      <section class="panel how" aria-labelledby="howH">
+        <h2 id="howH">How to read this</h2>
+        <div class="body note">
+          <p><b>Premium</b> is today's volume × last price × 100: roughly the dollars put into that contract today.</p>
+          <p><b>Same-day expiries</b> are hidden by default: 0DTE contracts are mostly intraday trading, where volume always beats open interest.</p>
+          <p><b>Unusual</b> means today's volume is above open interest, so most of it is probably new positions, not traders closing old ones.</p>
+          <p><b>Fill</b> compares the last trade to the current bid/ask. "Near ask" leans buyer-driven, "near bid" leans seller-driven. It's a hint, not proof.</p>
+          <p>This screens daily volume. It can't separate one block from many small trades or show sweeps; that needs a paid trade-by-trade feed.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <span>Data: Yahoo Finance option chains, about 15 minutes delayed, scanned every 30 minutes during market hours by a GitHub Action.</span>
+    <span>Covers the S&amp;P 500 and 20 major ETFs, expirations within 45 days.</span>
+    <span>Not investment advice.</span>
+    <span id="upd"></span>
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("opt:"+k); return v ? JSON.parse(v) : d; }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem("opt:"+k, JSON.stringify(v)); }catch{} }
+};
+const usd = n => n >= 1e9 ? "$"+(n/1e9).toFixed(2)+"B" : n >= 1e6 ? "$"+(n/1e6).toFixed(n >= 1e7 ? 0 : 1)+"M" : n >= 1e3 ? "$"+Math.round(n/1e3)+"k" : "$"+Math.round(n);
+const int = n => Number(n).toLocaleString("en-US");
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const expLabel = x => { const [y,m,d] = x.split("-").map(Number); return `${MON[m-1]} ${d}${y !== new Date().getFullYear() ? " '"+String(y).slice(2) : ""}`; };
+const strike = k => "$" + (k % 1 ? k.toFixed(k*10 % 1 ? 2 : 1) : k);
+
+let data = null, sortKey = "p", sortDir = -1;
+const F = Object.assign({ min:"250000", type:"", dte:"45", sym:"", zero:true, unusual:true, itm:true, ask:false, etf:true }, store.get("filters", {}));
+const ctl = { min:"fMin", type:"fType", dte:"fDte", sym:"fSym", zero:"fZero", unusual:"fUnusual", itm:"fItm", ask:"fAsk", etf:"fEtf" };
+
+function bind(){
+  for (const [k, id] of Object.entries(ctl)) {
+    const el = $(id);
+    if (el.type === "checkbox") el.checked = !!F[k]; else el.value = F[k];
+    el.addEventListener(el.type === "search" ? "input" : "change", () => {
+      F[k] = el.type === "checkbox" ? el.checked : el.type === "search" ? el.value.trim().toUpperCase() : el.value;
+      store.set("filters", F); render();
+    });
+  }
+  document.querySelectorAll("th[data-sort]").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.sort;
+    if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = (k === "dte" || k === "otm") ? 1 : -1; }
+    render();
+  }));
+  $("bars").addEventListener("click", e => {
+    const b = e.target.closest("[data-s]"); if (!b) return;
+    F.sym = F.sym === b.dataset.s ? "" : b.dataset.s; $("fSym").value = F.sym; store.set("filters", F); render();
+  });
+  $("refresh").onclick = () => load(true);
+  $("theme").onclick = () => {
+    const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    r.dataset.theme = dark ? "light" : "dark"; try{ localStorage.setItem("mv:theme", JSON.stringify(r.dataset.theme)); }catch{}
+  };
+}
+
+async function load(manual){
+  try {
+    const r = await fetch("data/options_flow.json?t=" + Math.floor(Date.now() / 60000), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json();
+    data.info = Object.fromEntries(data.tickers.map(t => [t.s, t]));
+    render();
+  } catch (e) {
+    $("status").className = "pill"; $("statusText").textContent = "Couldn't load the options data";
+    if (!data) $("rows").innerHTML = `<tr><td colspan="12" class="empty">The options file isn't available yet. The scan runs every 30 minutes on market days.</td></tr>`;
+  }
+}
+
+function sessionLabel(){
+  const [y,m,d] = data.session.split("-").map(Number);
+  return `${MON[m-1]} ${d}`;
+}
+
+function render(){
+  if (!data) return;
+  const upd = new Date(data.updated);
+  const mins = Math.round((Date.now() - upd) / 60000);
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) === data.session;
+  $("status").className = "pill" + (today && mins < 45 ? " live" : "");
+  $("statusText").textContent = `${today ? "Today" : "Session " + sessionLabel()} · scanned ${upd.toLocaleTimeString([], { hour:"numeric", minute:"2-digit" })}`;
+  $("upd").textContent = `${data.scanned - data.errors} of ${data.scanned} tickers scanned${data.errors ? ` (${data.errors} skipped)` : ""}.`;
+
+  const T = data.totals;
+  $("kCall").textContent = usd(T.cp); $("kCallS").textContent = int(T.cv) + " contracts";
+  $("kPut").textContent = usd(T.pp); $("kPutS").textContent = int(T.pv) + " contracts";
+  $("kRatio").textContent = T.pp ? (T.cp / T.pp).toFixed(2) + "×" : "–";
+  const cs = T.cp + T.pp ? T.cp / (T.cp + T.pp) * 100 : 50;
+  $("kSplit").innerHTML = `<i style="width:${cs}%;background:var(--up)"></i><i style="width:${100-cs}%;background:var(--down)"></i>`;
+
+  const min = +F.min, dte = +F.dte;
+  let rows = data.rows.filter(r => {
+    const info = data.info[r.s] || {};
+    if (r.p < min || r.dte > dte) return false;
+    if (F.type && r.k !== F.type) return false;
+    if (F.sym && r.s !== F.sym) return false;
+    if (F.zero && r.dte < 1) return false;
+    if (F.unusual && !(r.v >= 500 && r.v > r.oi)) return false;
+    if (F.itm && r.otm < -0.10) return false;
+    if (F.ask && r.f !== "ask") return false;
+    if (!F.etf && info.sec === "ETF") return false;
+    return true;
+  });
+  const val = r => sortKey === "r" ? r.v / Math.max(r.oi, 1) : r[sortKey];
+  rows.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : b.p - a.p) * sortDir);
+  document.querySelectorAll("th[data-sort]").forEach(th => th.classList.toggle("on", th.dataset.sort === sortKey));
+
+  const top = rows.reduce((m, r) => !m || r.p > m.p ? r : m, null);
+  $("kMax").textContent = top ? usd(top.p) : "–";
+  $("kMaxS").textContent = top ? `${top.s} ${strike(top.K)} ${top.k === "C" ? "call" : "put"} · ${expLabel(top.x)}` : " ";
+  const tk = data.tickers.filter(t => F.etf || t.sec !== "ETF")[0];
+  $("kTop").textContent = tk ? tk.s : "–";
+  $("kTopS").textContent = tk ? `${usd(tk.cp + tk.pp)} · ${Math.round(tk.cp / (tk.cp + tk.pp) * 100)}% calls` : " ";
+  $("count").textContent = `${rows.length} shown`;
+
+  $("rows").innerHTML = rows.length ? rows.slice(0, 300).map(r => {
+    const info = data.info[r.s] || {};
+    const ratio = r.v / Math.max(r.oi, 1);
+    const chg = info.chg == null ? "" : ` <span class="${info.chg >= 0 ? "up" : "down"}">${info.chg >= 0 ? "+" : ""}${info.chg.toFixed(1)}%</span>`;
+    const fill = r.f === "ask" ? `<span class="tag ask">Near ask</span>` : r.f === "bid" ? `<span class="tag">Near bid</span>` : r.f === "mid" ? `<span class="tag">Mid</span>` : `<span class="muted">–</span>`;
+    return `<tr>
+      <td class="l tk"><a href="https://finance.yahoo.com/quote/${encodeURIComponent(r.s.replace(".", "-"))}/options" target="_blank" rel="noopener"><b>${esc(r.s)}</b><small>$${info.spot ?? "–"}${chg}</small></a></td>
+      <td class="l"><span class="ct ${r.k}">${r.k === "C" ? "CALL" : "PUT"}</span>${strike(r.K)} · ${expLabel(r.x)}</td>
+      <td class="num">${r.dte}</td>
+      <td class="num prem">${usd(r.p)}</td>
+      <td class="num">${int(r.v)}</td>
+      <td class="num">${int(r.oi)}</td>
+      <td class="num">${r.oi ? (ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)) + "×" : `<span class="tag hot">new</span>`}</td>
+      <td class="num">$${r.l.toFixed(2)}</td>
+      <td class="l">${fill}</td>
+      <td class="num hide-sm">${r.iv ? Math.round(r.iv * 100) + "%" : "–"}</td>
+      <td class="num ${r.otm < 0 ? "muted" : ""}">${r.otm < 0 ? Math.round(-r.otm * 100) + "% ITM" : Math.round(r.otm * 100) + "%"}</td>
+      <td class="num hide-sm muted">${r.t}</td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="12" class="empty">Nothing matches these filters. Try a lower minimum or untick "Unusual only".</td></tr>`;
+
+  const list = data.tickers.filter(t => F.etf || t.sec !== "ETF").slice(0, 18);
+  const maxT = Math.max(1, ...list.map(t => t.cp + t.pp));
+  $("bars").innerHTML = list.map(t => `<button type="button" class="bar${F.sym === t.s ? " sel" : ""}" data-s="${esc(t.s)}" title="${esc(t.n)}">
+      <b>${esc(t.s)}</b>
+      <span class="track" style="width:${Math.max(4, (t.cp + t.pp) / maxT * 100)}%"><i style="width:${t.cp / (t.cp + t.pp) * 100}%;background:var(--up)"></i><i style="flex:1;background:var(--down)"></i></span>
+      <span class="v">${usd(t.cp + t.pp)}</span></button>`).join("");
+}
+
+(function(){ try{ const th = JSON.parse(localStorage.getItem("mv:theme")); if (th) document.documentElement.dataset.theme = th; }catch{} })(); // shared with Movers
+bind();
+load();
+setInterval(load, 5 * 60 * 1000);
+</script>
+</body>
+</html>
