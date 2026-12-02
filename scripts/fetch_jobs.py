@@ -570,6 +570,8 @@ TEMPLATE = """<!DOCTYPE html>
         <li><a href="research.html">Research</a></li>
         <li><a href="dashboard.html">Dashboard</a></li>
         <li><a href="movers.html">Movers</a></li>
+        <li><a href="options.html">Options</a></li>
+        <li><a href="congress.html">Congress</a></li>
         <li><a href="rollins.html">Rollins</a></li>
         <li><a href="whales.html">Whales</a></li>
         <li><a class="active" href="jobs.html" aria-current="page">Jobs</a></li>

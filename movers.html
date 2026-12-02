@@ -106,10 +106,6 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
 .keygate form{display:flex;gap:8px;flex-wrap:wrap}
 .keygate input{flex:1;min-width:220px;background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 .keygate .err{color:var(--down);font-weight:600}
-.tabs{display:inline-flex;gap:4px;background:var(--surface2);border-radius:999px;padding:3px;margin-bottom:12px}
-.tabs a{padding:5px 14px;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:600;font-size:13px}
-.tabs a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.tabs a:hover{color:var(--ink)}
 @media (max-width:1100px){ .boards{grid-template-columns:1fr} }
 @media (max-width:640px){ header h1{font-size:18px} }
 </style>
@@ -124,6 +120,8 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
     <li><a href="research.html">Research</a></li>
     <li><a href="dashboard.html">Dashboard</a></li>
     <li><a class="active" href="movers.html" aria-current="page">Movers</a></li>
+    <li><a href="options.html">Options</a></li>
+    <li><a href="congress.html">Congress</a></li>
     <li><a href="rollins.html">Rollins</a></li>
     <li><a href="whales.html">Whales</a></li>
     <li><a href="jobs.html">Jobs</a></li>
@@ -132,10 +130,6 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
   </ul>
 </div></nav>
 <div class="wrap">
-<nav class="tabs" aria-label="Movers view">
-  <a href="movers.html" aria-current="page">Stocks</a>
-  <a href="options.html">Options flow</a>
-</nav>
 <header>
   <h1>S&amp;P 500 Movers</h1>
   <span class="pill" id="mkt"><span class="dot"></span><span>Market —</span></span>

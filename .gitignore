@@ -2,3 +2,4 @@
 holdings.csv
 __pycache__/
 .whale_state.json
+.congress_raw.json

@@ -1,0 +1,61 @@
+# Rebuilds data/congress.json (read by congress.html) from Capitol Trades filings + Yahoo prices,
+# and pushes new trades by the top-10 ranked members to the NTFY_TOPIC phone alerts.
+# The full trade history rides along in the Actions cache; only data/congress.json is committed.
+name: Update congress trades
+
+on:
+  schedule:
+    - cron: "20 14,22 * * 1-5" # ~10am and ~6pm New York on weekdays
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: congress-trades
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install --quiet yfinance
+
+      - name: Restore trade history
+        uses: actions/cache/restore@v4
+        with:
+          path: .congress_raw.json
+          key: congress-raw-${{ github.run_id }}
+          restore-keys: congress-raw-
+
+      - name: Update trades and leaderboard
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python scripts/congress_trades.py
+
+      - name: Save trade history
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .congress_raw.json
+          key: congress-raw-${{ github.run_id }}
+
+      - name: Commit if changed
+        run: |
+          git add data/congress.json
+          if git diff --cached --quiet -- data/congress.json; then
+            echo "No changes."
+            exit 0
+          fi
+          git config user.name "congress-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update congress trades ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push

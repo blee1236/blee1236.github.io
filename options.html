@@ -28,10 +28,6 @@ a{color:var(--accent)}
 .up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--muted)}
 button,input,select{font:inherit;color:var(--ink)}
 .wrap{max-width:1440px;margin:0 auto;padding:18px 16px 48px}
-.tabs{display:inline-flex;gap:4px;background:var(--surface2);border-radius:999px;padding:3px;margin-bottom:12px}
-.tabs a{padding:5px 14px;border-radius:999px;text-decoration:none;color:var(--muted);font-weight:600;font-size:13px}
-.tabs a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
-.tabs a:hover{color:var(--ink)}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:14px}
 header h1{font-size:20px;margin:0;letter-spacing:-.01em}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--surface2);color:var(--muted)}
@@ -109,7 +105,9 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
     <li><a href="index.html#additional">Additional</a></li>
     <li><a href="research.html">Research</a></li>
     <li><a href="dashboard.html">Dashboard</a></li>
-    <li><a class="active" href="movers.html">Movers</a></li>
+    <li><a href="movers.html">Movers</a></li>
+    <li><a class="active" href="options.html" aria-current="page">Options</a></li>
+    <li><a href="congress.html">Congress</a></li>
     <li><a href="rollins.html">Rollins</a></li>
     <li><a href="whales.html">Whales</a></li>
     <li><a href="jobs.html">Jobs</a></li>
@@ -119,10 +117,6 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
 </div></nav>
 
 <main class="wrap">
-  <nav class="tabs" aria-label="Movers view">
-    <a href="movers.html">Stocks</a>
-    <a href="options.html" aria-current="page">Options flow</a>
-  </nav>
   <header>
     <h1>Options flow</h1>
     <span class="pill" id="status" role="status"><span class="dot"></span><span id="statusText">Loading…</span></span>

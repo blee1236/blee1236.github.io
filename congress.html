@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Congress Trades — Bennett Lee</title>
+<meta name="description" content="Stock trades disclosed by members of Congress, ranked by how well following their filings has worked.">
+<style>
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --surface2:#f0f2f5; --ink:#15181d; --muted:#626a75; --line:#e2e5ea;
+  --accent:#1D4F91; --up:#0f8a4f; --down:#cc2f3a; --flat:#8a929c; --star:#c98a00;
+  --up-soft:rgba(15,138,79,.12); --down-soft:rgba(204,47,58,.11); --acc-soft:rgba(29,79,145,.1);
+  --dem:#1D4F91; --rep:#b3262f; --ind:#626a75;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e1116; --surface:#151a21; --surface2:#1b212a; --ink:#e6e9ee; --muted:#8d96a3; --line:#252c36;
+  --accent:#7aa7ff; --up:#35c27e; --down:#ff5c66; --flat:#7c8591; --star:#f2b632;
+  --up-soft:rgba(53,194,126,.16); --down-soft:rgba(255,92,102,.15); --acc-soft:rgba(122,167,255,.14);
+  --dem:#7aa7ff; --rep:#ff6b73; --ind:#8d96a3;
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --surface:#151a21; --surface2:#1b212a; --ink:#e6e9ee; --muted:#8d96a3; --line:#252c36;
+  --accent:#7aa7ff; --up:#35c27e; --down:#ff5c66; --flat:#7c8591; --star:#f2b632;
+  --up-soft:rgba(53,194,126,.16); --down-soft:rgba(255,92,102,.15); --acc-soft:rgba(122,167,255,.14);
+  --dem:#7aa7ff; --rep:#ff6b73; --ind:#8d96a3;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+a{color:var(--accent)}
+.num{font-variant-numeric:tabular-nums}
+.up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--muted)}
+button,input,select{font:inherit;color:var(--ink)}
+.wrap{max-width:1440px;margin:0 auto;padding:18px 16px 48px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:6px}
+header h1{font-size:20px;margin:0;letter-spacing:-.01em}
+.lede{margin:0 0 14px;color:var(--muted);max-width:860px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--surface2);color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--flat)}
+.pill.live .dot{background:var(--up);box-shadow:0 0 0 3px var(--up-soft)}
+.spacer{flex:1}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.kpi .l{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .s{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;align-items:start;margin-bottom:14px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.panel h2{margin:0;padding:12px 14px;font-size:15px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel h2 small{font-weight:400;color:var(--muted);font-size:12px}
+.panel .body{padding:12px 14px}
+.bar-ctl{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--surface2)}
+.bar-ctl label{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.bar-ctl select,.bar-ctl input[type=search]{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:4px 8px}
+.bar-ctl input[type=search]{width:130px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--acc-soft);color:var(--accent);font-weight:600;font-size:12px;border-radius:999px;padding:3px 4px 3px 10px}
+.chip button{border:0;background:none;color:inherit;cursor:pointer;font-weight:700;padding:0 6px}
+.tablewrap{overflow-x:auto;max-height:70vh;overflow-y:auto}
+table{border-collapse:collapse;width:100%}
+#board table{min-width:820px} #feed table{min-width:860px}
+th,td{padding:7px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+thead th{position:sticky;top:0;background:var(--surface);z-index:1;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+th.l,td.l{text-align:left}
+th[data-sort]{cursor:pointer;user-select:none}
+th[data-sort]:hover{color:var(--ink)}
+th.on{color:var(--accent)}
+tbody tr:hover{background:var(--surface2)}
+tr.sel{background:var(--acc-soft)!important}
+td.empty{text-align:center;color:var(--muted);padding:28px}
+.who{display:flex;align-items:center;gap:8px}
+.who button.name{border:0;background:none;padding:0;cursor:pointer;font-weight:600;font-size:14px;color:var(--ink);text-align:left}
+.who button.name:hover{color:var(--accent);text-decoration:underline}
+.who small{color:var(--muted);font-size:11px}
+.pty{display:inline-block;min-width:18px;text-align:center;font-size:11px;font-weight:700;border-radius:4px;padding:0 4px;color:#fff}
+.pty.D{background:var(--dem)} .pty.R{background:var(--rep)} .pty.O,.pty.I,.pty.L{background:var(--ind)}
+.star{border:0;background:none;cursor:pointer;font-size:16px;line-height:1;color:var(--line);padding:2px}
+.star[aria-pressed="true"]{color:var(--star)}
+.star:hover{color:var(--star)}
+.rk{color:var(--muted);width:30px}
+.tx{display:inline-block;font-weight:700;font-size:11px;padding:1px 7px;border-radius:5px}
+.tx.buy{background:var(--up-soft);color:var(--up)} .tx.sell{background:var(--down-soft);color:var(--down)}
+.opt{font-size:11px;font-weight:600;color:var(--accent);margin-left:4px}
+.tk b{font-size:14px}
+.tk small{display:block;color:var(--muted);font-size:11px;max-width:180px;overflow:hidden;text-overflow:ellipsis}
+.bars{display:flex;flex-direction:column;gap:7px}
+.hb{display:grid;grid-template-columns:54px 1fr 34px;gap:8px;align-items:center;font-size:12px;border:0;background:none;text-align:left;cursor:pointer;border-radius:6px;padding:2px 4px;margin:0 -4px;width:calc(100% + 8px)}
+.hb:hover{background:var(--surface2)}
+.hb b{font-size:13px}
+.hb i{display:block;height:10px;border-radius:3px;background:var(--up)}
+.hb .v{text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.note{color:var(--muted);font-size:12px}
+.how p{margin:0 0 8px} .how p:last-child{margin:0}
+.stack{display:flex;flex-direction:column;gap:14px}
+footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:6px 16px}
+.site-nav{position:sticky;top:0;z-index:15;background:#0C2340;border-bottom:3px solid #B9D9EB}
+.site-nav .in{max-width:1440px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.site-nav .brand{color:#fff;font-weight:700;text-decoration:none;font-size:15px}
+.site-nav .brand span{color:#B9D9EB}
+.site-nav ul{display:flex;gap:16px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
+.site-nav a{color:#DCE9F3;text-decoration:none;font-size:14px;font-weight:500;padding-bottom:2px;border-bottom:2px solid transparent}
+.site-nav a:hover,.site-nav a.active{color:#fff;border-bottom-color:#B9D9EB}
+.site-nav a.cta{background:#B9D9EB;color:#0C2340;font-weight:700;padding:3px 12px;border-radius:999px;border:0}
+@media (max-width:1100px){ .grid{grid-template-columns:1fr} }
+@media (max-width:640px){ header h1{font-size:18px} .hide-sm{display:none} }
+</style>
+</head>
+<body>
+<nav class="site-nav" aria-label="Main"><div class="in">
+  <a class="brand" href="index.html">Bennett <span>Lee</span></a>
+  <ul>
+    <li><a href="index.html#education">Education</a></li>
+    <li><a href="index.html#experience">Experience</a></li>
+    <li><a href="index.html#additional">Additional</a></li>
+    <li><a href="research.html">Research</a></li>
+    <li><a href="dashboard.html">Dashboard</a></li>
+    <li><a href="movers.html">Movers</a></li>
+    <li><a href="options.html">Options</a></li>
+    <li><a class="active" href="congress.html" aria-current="page">Congress</a></li>
+    <li><a href="rollins.html">Rollins</a></li>
+    <li><a href="whales.html">Whales</a></li>
+    <li><a href="jobs.html">Jobs</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+    <li><a class="cta" href="Lee_Bennett_Resume_2026.pdf" target="_blank" rel="noopener">Resume ↓</a></li>
+  </ul>
+</div></nav>
+
+<main class="wrap">
+  <header>
+    <h1>Congress trades</h1>
+    <span class="pill" id="status" role="status"><span class="dot"></span><span id="statusText">Loading…</span></span>
+    <span class="spacer"></span>
+    <button class="btn" id="theme" type="button" title="Toggle theme" aria-label="Toggle theme">◐</button>
+  </header>
+  <p class="lede">Stock and option trades that members of Congress disclose, ranked by how a follower would have done buying what they bought the day after each trade was filed, against the S&amp;P 500. Star members to follow them in the feed.</p>
+
+  <section class="strip" aria-label="Summary">
+    <div class="kpi"><div class="l">Top-ranked member</div><div class="v" id="kTop">–</div><div class="s" id="kTopS">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Filings, last 30 days</div><div class="v num" id="kFiled">–</div><div class="s" id="kFiledS">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Most bought by top 25, 90 days</div><div class="v" id="kHot">–</div><div class="s" id="kHotS">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Median filing delay</div><div class="v num" id="kGap">–</div><div class="s">days from trade to disclosure</div></div>
+    <div class="kpi"><div class="l">Members ranked</div><div class="v num" id="kRanked">–</div><div class="s" id="kRankedS">&nbsp;</div></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" id="board" aria-labelledby="boardH">
+      <h2 id="boardH">Leaderboard <small id="boardN"></small></h2>
+      <div class="bar-ctl">
+        <label>Chamber <select id="bCh"><option value="">Both</option><option value="H">House</option><option value="S">Senate</option></select></label>
+        <label>Party <select id="bParty"><option value="">All</option><option value="D">Democrats</option><option value="R">Republicans</option><option value="O">Other</option></select></label>
+        <label>Find <input type="search" id="bFind" placeholder="Name" autocomplete="off"></label>
+        <label><input type="checkbox" id="bStarred"> Starred only</label>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr>
+            <th class="rk" data-sort="rank">#</th><th class="l">Member</th>
+            <th data-sort="score" title="Average excess return, shrunk toward zero for members with few trades">Score</th>
+            <th data-sort="copy">Copying vs SPY</th><th data-sort="hit">Beat SPY</th>
+            <th data-sort="trade" class="hide-sm">Their own vs SPY</th><th data-sort="n">Buys scored</th>
+            <th data-sort="gap" class="hide-sm">Filing delay</th><th data-sort="last">Last trade</th><th></th>
+          </tr></thead>
+          <tbody id="boardRows"><tr><td colspan="10" class="empty">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="hotH">
+        <h2 id="hotH">What the top 25 are buying <small>last 90 days</small></h2>
+        <div class="body"><div class="bars" id="hot"></div>
+          <p class="note" style="margin:10px 0 0">Number of buy filings per ticker by the 25 highest-ranked members. Click to filter the feed.</p></div>
+      </section>
+      <section class="panel how" aria-labelledby="howH">
+        <h2 id="howH">How the ranking works</h2>
+        <div class="body note">
+          <p><b>Copying vs SPY:</b> for every stock or call-option buy (puts count as bets against the stock), buy the stock at the close the trading day after the filing, hold up to a year or until today, and subtract SPY over the same days. Averaged per member.</p>
+          <p><b>Score</b> is the same average shrunk toward zero for short records (sum ÷ (trades + 15)), so ten lucky picks don't outrank a long, steady record. Each trade is capped at ±150%.</p>
+          <p><b>Their own vs SPY</b> measures from the trade date itself. A big gap between that and "Copying" means the edge was mostly gone by the time the filing went public.</p>
+          <p>Members need 10 scored buys to be ranked. Disclosures can lag trades by 45 days or more, and sizes are only reported as ranges.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="panel" id="feed" aria-labelledby="feedH">
+    <h2 id="feedH">Latest filings <small id="feedN"></small></h2>
+    <div class="bar-ctl">
+      <label>Members <select id="fWho"><option value="top10">Top 10 ranked</option><option value="top25">Top 25 ranked</option><option value="star">Starred</option><option value="all">Everyone</option></select></label>
+      <label>Type <select id="fType"><option value="">Buys &amp; sells</option><option value="buy">Buys</option><option value="sell">Sells</option></select></label>
+      <label>Min size <select id="fMin"><option value="0">Any</option><option value="32500">$15k+</option><option value="75000">$50k+</option><option value="175000">$100k+</option><option value="375000">$250k+</option><option value="750000">$500k+</option></select></label>
+      <label>Ticker <input type="search" id="fSym" placeholder="All" autocomplete="off" maxlength="8" style="width:90px;text-transform:uppercase"></label>
+      <span id="chip"></span>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th class="l">Filed</th><th class="l">Member</th><th class="l">Ticker</th><th class="l">Trade</th><th class="l">Size</th><th>Traded</th><th>Since filing</th><th>Filing</th></tr></thead>
+        <tbody id="feedRows"><tr><td colspan="8" class="empty">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    <span>Data: <a href="https://www.capitoltrades.com/" target="_blank" rel="noopener">Capitol Trades</a> (parsed House and Senate periodic transaction reports), linked to each official filing. Prices: Yahoo Finance.</span>
+    <span>Updated twice a day on weekdays by a GitHub Action, which also pushes new filings by the top 10 to the same phone alerts as Whale Watch.</span>
+    <span>Not investment advice.</span>
+  </footer>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("cg:"+k); return v ? JSON.parse(v) : d; }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem("cg:"+k, JSON.stringify(v)); }catch{} }
+};
+const pct = (x, d = 1) => x == null ? "–" : (x >= 0 ? "+" : "") + (x * 100).toFixed(d) + "%";
+const cls = x => x == null ? "muted" : x >= 0 ? "up" : "down";
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const day = s => { if (!s) return "–"; const [y,m,d] = s.split("-").map(Number); return `${MON[m-1]} ${d}${y !== new Date().getFullYear() ? ", " + y : ""}`; };
+const daysAgo = s => Math.round((Date.now() - Date.parse(s + "T12:00:00")) / 864e5);
+const CH = { H: "House", S: "Senate" };
+
+let data = null, members = {}, sortKey = "rank", sortDir = 1, focus = null;
+let starred = new Set(store.get("starred", []));
+const F = Object.assign({ ch:"", party:"", find:"", starredOnly:false, who:"top10", type:"", min:"0", sym:"" }, store.get("filters", {}));
+const ctl = { ch:"bCh", party:"bParty", find:"bFind", starredOnly:"bStarred", who:"fWho", type:"fType", min:"fMin", sym:"fSym" };
+
+function who(m){
+  const p = m.party || "O";
+  return `<div class="who"><span class="pty ${esc(p)}" title="${p === "D" ? "Democrat" : p === "R" ? "Republican" : "Other"}">${esc(p)}</span>
+    <div><button type="button" class="name" data-pid="${esc(m.pid)}">${esc(m.name)}</button><br><small>${CH[m.ch] || ""}${m.st ? " · " + esc(m.st) : ""}</small></div></div>`;
+}
+
+function renderBoard(){
+  let rows = data.ranked.filter(m =>
+    (!F.ch || m.ch === F.ch) && (!F.party || (F.party === "O" ? !["D","R"].includes(m.party) : m.party === F.party)) &&
+    (!F.find || m.name.toLowerCase().includes(F.find.toLowerCase())) && (!F.starredOnly || starred.has(m.pid)));
+  rows.sort((a, b) => { const x = a[sortKey] ?? -1e9, y = b[sortKey] ?? -1e9; return (x > y ? 1 : x < y ? -1 : a.rank - b.rank) * sortDir; });
+  document.querySelectorAll("#board th[data-sort]").forEach(th => th.classList.toggle("on", th.dataset.sort === sortKey));
+  $("boardN").textContent = `${rows.length} of ${data.ranked.length}`;
+  $("boardRows").innerHTML = rows.length ? rows.map(m => `<tr class="${focus === m.pid ? "sel" : ""}">
+      <td class="rk num">${m.rank}</td>
+      <td class="l">${who(m)}</td>
+      <td class="num"><b class="${cls(m.score)}">${m.score >= 0 ? "+" : ""}${(m.score * 100).toFixed(1)}</b></td>
+      <td class="num ${cls(m.copy)}">${pct(m.copy)}</td>
+      <td class="num">${Math.round(m.hit * 100)}%</td>
+      <td class="num hide-sm ${cls(m.trade)}">${pct(m.trade)}</td>
+      <td class="num">${m.n}</td>
+      <td class="num hide-sm">${m.gap == null ? "–" : m.gap + "d"}</td>
+      <td class="num">${day(m.last)}</td>
+      <td><button type="button" class="star" data-star="${esc(m.pid)}" aria-pressed="${starred.has(m.pid)}" aria-label="Star ${esc(m.name)}">★</button></td>
+    </tr>`).join("") : `<tr><td colspan="10" class="empty">No ranked members match.${F.starredOnly ? " Star someone first." : ""}</td></tr>`;
+}
+
+function feedSet(){
+  if (focus) return new Set([focus]);
+  if (F.who === "all") return null;
+  if (F.who === "star") return starred;
+  return new Set(data.ranked.slice(0, F.who === "top25" ? 25 : 10).map(m => m.pid));
+}
+
+function renderFeed(){
+  const set = feedSet(), min = +F.min;
+  const rows = data.feed.filter(f => (!set || set.has(f.pid)) && (!F.type || f.type === F.type) && f.val >= min && (!F.sym || f.s === F.sym));
+  $("chip").innerHTML = focus ? `<span class="chip">${esc(members[focus]?.name)} only <button type="button" id="clearFocus" aria-label="Show all members">×</button></span>` : "";
+  $("feedN").textContent = `${rows.length} trade${rows.length === 1 ? "" : "s"} filed in the last ${Math.max(1, daysAgo(data.feed[data.feed.length - 1]?.filed || new Date().toISOString().slice(0, 10)))} days`;
+  $("feedRows").innerHTML = rows.length ? rows.slice(0, 400).map(f => {
+    const m = members[f.pid] || { pid: f.pid, name: f.pid };
+    const lag = daysAgo(f.tx) - daysAgo(f.filed);
+    return `<tr>
+      <td class="l num">${day(f.filed)}</td>
+      <td class="l">${who(m)}${m.rank ? ` <small class="muted">#${m.rank}</small>` : ""}</td>
+      <td class="l tk"><b>${esc(f.s)}</b><small>${esc(f.iss)}</small></td>
+      <td class="l"><span class="tx ${f.type}">${f.type === "buy" ? "BUY" : "SELL"}</span>${f.opt ? `<span class="opt">${f.opt === "call" ? "Calls" : "Puts"}</span>` : ""}</td>
+      <td class="l num">${esc(f.rng)}</td>
+      <td class="num">${day(f.tx)} <small class="muted">${lag}d before</small></td>
+      <td class="num ${cls(f.ret)}" title="Stock move since the close after the filing">${pct(f.ret)}</td>
+      <td>${f.url ? `<a href="${esc(f.url)}" target="_blank" rel="noopener">PDF ↗</a>` : "–"}</td>
+    </tr>`;
+  }).join("") : `<tr><td colspan="8" class="empty">${F.who === "star" && !starred.size && !focus ? "Star members in the leaderboard to see their trades here." : "No filings match these filters."}</td></tr>`;
+}
+
+function renderSide(){
+  const top25 = new Set(data.ranked.slice(0, 25).map(m => m.pid));
+  const counts = {};
+  for (const f of data.feed) if (f.type === "buy" && top25.has(f.pid) && daysAgo(f.filed) <= 90) {
+    const c = counts[f.s] ||= { s: f.s, iss: f.iss, n: 0, who: new Set() }; c.n++; c.who.add(f.pid);
+  }
+  const hot = Object.values(counts).sort((a, b) => b.who.size - a.who.size || b.n - a.n).slice(0, 12);
+  const max = Math.max(1, ...hot.map(h => h.n));
+  $("hot").innerHTML = hot.length ? hot.map(h => `<button type="button" class="hb" data-sym="${esc(h.s)}" title="${esc(h.iss)} · ${h.who.size} member${h.who.size > 1 ? "s" : ""}">
+      <b>${esc(h.s)}</b><span><i style="width:${Math.max(6, h.n / max * 100)}%"></i></span><span class="v">${h.n}</span></button>`).join("")
+    : `<div class="note">No buys by the top 25 in the last 90 days.</div>`;
+  if (hot[0]) { $("kHot").textContent = hot[0].s; $("kHotS").textContent = `${hot[0].n} buys · ${hot[0].who.size} member${hot[0].who.size > 1 ? "s" : ""}`; }
+}
+
+function renderAll(){ renderBoard(); renderFeed(); }
+
+async function load(){
+  try {
+    const r = await fetch("data/congress.json?t=" + Math.floor(Date.now() / 600000), { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    data = await r.json();
+  } catch {
+    $("statusText").textContent = "Couldn't load the data";
+    $("boardRows").innerHTML = $("feedRows").innerHTML = `<tr><td colspan="10" class="empty">The data file isn't available yet.</td></tr>`;
+    return;
+  }
+  for (const m of [...data.ranked, ...data.others]) members[m.pid] = m;
+  const upd = new Date(data.updated);
+  $("status").className = "pill" + ((Date.now() - upd) < 36 * 3600e3 ? " live" : "");
+  $("statusText").textContent = `Updated ${upd.toLocaleDateString([], { month: "short", day: "numeric" })} · ${data.trades.toLocaleString()} trades since ${day(data.since)}`;
+  const t = data.ranked[0];
+  if (t) { $("kTop").textContent = t.name; $("kTopS").textContent = `${pct(t.copy)} vs SPY copying · ${t.n} buys`; }
+  const last30 = data.feed.filter(f => daysAgo(f.filed) <= 30);
+  $("kFiled").textContent = last30.length.toLocaleString();
+  const b = last30.filter(f => f.type === "buy").length;
+  $("kFiledS").textContent = `${b} buys · ${last30.length - b} sells`;
+  const gaps = [...data.ranked, ...data.others].map(m => m.gap).filter(g => g != null).sort((a, b) => a - b);
+  $("kGap").textContent = gaps.length ? gaps[gaps.length >> 1] : "–";
+  $("kRanked").textContent = data.ranked.length;
+  $("kRankedS").textContent = `of ${data.ranked.length + data.others.length} members who traded`;
+  renderSide(); renderAll();
+}
+
+function bind(){
+  for (const [k, id] of Object.entries(ctl)) {
+    const el = $(id);
+    if (el.type === "checkbox") el.checked = !!F[k]; else el.value = F[k];
+    el.addEventListener(el.type === "search" ? "input" : "change", () => {
+      F[k] = el.type === "checkbox" ? el.checked : k === "sym" ? el.value.trim().toUpperCase() : el.value.trim();
+      store.set("filters", F); if (data) renderAll();
+    });
+  }
+  document.querySelectorAll("#board th[data-sort]").forEach(th => th.addEventListener("click", () => {
+    const k = th.dataset.sort;
+    if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = (k === "rank" || k === "gap") ? 1 : -1; }
+    renderBoard();
+  }));
+  document.addEventListener("click", e => {
+    const star = e.target.closest("[data-star]");
+    if (star) {
+      const p = star.dataset.star; starred.has(p) ? starred.delete(p) : starred.add(p);
+      store.set("starred", [...starred]); renderAll(); return;
+    }
+    const nm = e.target.closest("button.name");
+    if (nm) { focus = focus === nm.dataset.pid ? null : nm.dataset.pid; renderAll(); if (focus) $("feed").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (e.target.closest("#clearFocus")) { focus = null; renderAll(); return; }
+    const hb = e.target.closest("[data-sym]");
+    if (hb) { F.sym = F.sym === hb.dataset.sym ? "" : hb.dataset.sym; $("fSym").value = F.sym; store.set("filters", F); renderFeed(); $("feed").scrollIntoView({ behavior: "smooth", block: "start" }); }
+  });
+  $("theme").onclick = () => {
+    const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    r.dataset.theme = dark ? "light" : "dark"; try{ localStorage.setItem("mv:theme", JSON.stringify(r.dataset.theme)); }catch{}
+  };
+}
+
+(function(){ try{ const th = JSON.parse(localStorage.getItem("mv:theme")); if (th) document.documentElement.dataset.theme = th; }catch{} })();
+bind();
+load();
+</script>
+</body>
+</html>
