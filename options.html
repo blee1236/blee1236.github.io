@@ -104,6 +104,23 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
 .site-nav a{color:#DCE9F3;text-decoration:none;font-size:14px;font-weight:500;padding-bottom:2px;border-bottom:2px solid transparent}
 .site-nav a:hover,.site-nav a.active{color:#fff;border-bottom-color:#B9D9EB}
 .site-nav a.cta{background:#B9D9EB;color:#0C2340;font-weight:700;padding:3px 12px;border-radius:999px;border:0}
+.lookup form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lookup input{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;width:130px;text-transform:uppercase;font-weight:600}
+.lk-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;margin:14px 0 10px}
+.lk-head h3{margin:0;font-size:18px}
+.mini{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+.mini div{background:var(--surface2);border-radius:8px;padding:7px 10px}
+.mini span{display:block;font-size:11px;color:var(--muted)}
+.mini b{font-size:15px;font-variant-numeric:tabular-nums}
+.lk-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px}
+.lk-grid h4,.tr h4{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.lk-grid table,.tr table{min-width:0}
+.lk-grid .tablewrap{max-height:420px;border:1px solid var(--line);border-radius:8px}
+.tr .tablewrap{max-height:460px;border:1px solid var(--line);border-radius:8px}
+.tr-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px}
+.pend{color:var(--muted);font-size:12px}
+.seedtag{font-size:10px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;margin-left:4px}
+@media (max-width:1100px){ .lk-grid,.tr-grid{grid-template-columns:1fr} }
 @media (max-width:1100px){ .grid{grid-template-columns:1fr} }
 @media (max-width:640px){ header h1{font-size:18px} .hide-sm{display:none} }
 </style>
@@ -143,6 +160,15 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
     <div class="kpi"><div class="l">Call / put premium</div><div class="v num" id="kRatio">–</div><div class="split" id="kSplit"></div></div>
     <div class="kpi"><div class="l" id="kMaxL">Largest position shown</div><div class="v num" id="kMax">–</div><div class="s" id="kMaxS">&nbsp;</div></div>
     <div class="kpi"><div class="l">Most options money</div><div class="v" id="kTop">–</div><div class="s num" id="kTopS">&nbsp;</div></div>
+  </section>
+
+  <section class="panel lookup" aria-labelledby="lkH" style="margin-bottom:14px">
+    <h2 id="lkH">Look up any ticker <small>full option chain, including names the scan doesn't cover</small></h2>
+    <div class="body">
+      <form id="lkForm"><input id="lkSym" placeholder="e.g. SLS" aria-label="Ticker" autocomplete="off" spellcheck="false" maxlength="8">
+        <button class="btn" type="submit">Look up</button><span class="note" id="lkStatus"></span></form>
+      <div id="lkOut"></div>
+    </div>
   </section>
 
   <section class="filters" aria-label="Filters">
@@ -213,9 +239,26 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
     </div>
   </div>
 
+  <section class="panel tr" aria-labelledby="trH" style="margin-top:14px">
+    <h2 id="trH">Alert track record <small id="trN"></small></h2>
+    <div class="body">
+      <p class="note" style="margin:0 0 12px">Every alert the scanner raises is logged with the stock price at that moment, whether or not it reached your phone. Moves are measured to the close 1, 5 and 20 trading days later, minus SPY over the same days, and flipped for put alerts, so a positive number means the stock moved the way the options bet pointed.</p>
+      <div class="tr-grid">
+        <div><h4>By alert type</h4><div class="tablewrap"><table>
+          <thead><tr><th class="l">Alerts</th><th>Count</th><th>1 day</th><th>5 days</th><th>20 days</th></tr></thead>
+          <tbody id="trSum"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table></div>
+          <p class="note" style="margin:8px 0 0">Each cell: average move vs SPY in the bet's direction, and how often it went the right way. Outcomes appear as each horizon closes.</p></div>
+        <div><h4>Recent alerts</h4><div class="tablewrap"><table>
+          <thead><tr><th class="l">When</th><th class="l">Alert</th><th>Stock then</th><th>1 day</th><th>5 days</th><th>20 days</th></tr></thead>
+          <tbody id="trRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div></div>
+      </div>
+    </div>
+  </section>
+
   <footer>
     <span>Data: Yahoo Finance option chains, about 15 minutes delayed, scanned every 30 minutes during market hours by a GitHub Action.</span>
     <span>Covers the S&amp;P 500 and 20 major ETFs, expirations within 45 days.</span>
+    <span>Ticker lookups: Nasdaq option chains (delayed) through a small Cloudflare relay.</span>
     <span>Not investment advice.</span>
     <span id="upd"></span>
   </footer>
@@ -370,7 +413,7 @@ function render(){
       <td class="num ${r.otm < 0 ? "muted" : ""}">${r.otm < 0 ? Math.round(-r.otm * 100) + "% ITM" : Math.round(r.otm * 100) + "%"}</td>
       <td class="num hide-sm muted">${r.t}</td>
     </tr>`;
-  }).join("") : `<tr><td colspan="14" class="empty">Nothing matches these filters. Try a lower minimum or untick "Unusual only".</td></tr>`;
+  }).join("") : `<tr><td colspan="14" class="empty">Nothing matches these filters. Try a lower minimum or untick "Unusual only".${F.sym ? ` Or <button type="button" class="btn" data-lookup="${esc(F.sym)}">look up ${esc(F.sym)}'s full chain</button>` : ""}</td></tr>`;
 
   renderSpikes();
   const list = data.tickers.filter(t => F.etf || t.sec !== "ETF").slice(0, 18);
@@ -400,9 +443,128 @@ function renderSpikes(){
   }).join("") : `<div class="note">No ticker stands out yet.</div>`;
 }
 
+
+// ---------- ticker lookup (any symbol, via the Cloudflare relay) ----------
+const RELAY = "https://kalshi-relay.bennett-lee97.workers.dev";
+const pctTxt = x => (x * 100).toFixed(Math.abs(x) >= 0.1 ? 0 : 1) + "%";
+const dteOf = x => Math.round((Date.parse(x + "T16:00:00-05:00") - Date.now()) / 864e5);
+
+async function lookup(sym){
+  sym = (sym || "").trim().toUpperCase();
+  if (!sym) return;
+  $("lkSym").value = sym; store.set("lookup", sym);
+  history.replaceState(null, "", "#lookup=" + encodeURIComponent(sym));
+  $("lkStatus").textContent = `Loading ${sym}…`; $("lkOut").innerHTML = "";
+  let d;
+  try {
+    const r = await fetch(`${RELAY}/options?symbol=${encodeURIComponent(sym)}`);
+    d = await r.json();
+  } catch { $("lkStatus").textContent = "Couldn't reach the lookup relay."; return; }
+  if (!d || d.usage) { $("lkStatus").textContent = "The Cloudflare relay needs the updated code (relay/kalshi-worker.js) before lookups work."; return; }
+  if (d.error) { $("lkStatus").textContent = d.error; return; }
+  $("lkStatus").textContent = "";
+  renderLookup(d);
+  $("lkOut").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function renderLookup(d){
+  const C = d.contracts.map(c => ({ x:c[0], k:c[1], K:c[2], v:c[3], oi:c[4], l:c[5], b:c[6], a:c[7] }));
+  const spot = d.price, adv = d.avgShareVolume;
+  const cv = C.filter(c => c.k === "C").reduce((s, c) => s + c.v, 0), pv = C.filter(c => c.k === "P").reduce((s, c) => s + c.v, 0);
+  const coi = C.filter(c => c.k === "C").reduce((s, c) => s + c.oi, 0), poi = C.filter(c => c.k === "P").reduce((s, c) => s + c.oi, 0);
+  const prem = C.reduce((s, c) => s + c.v * c.l * 100, 0);
+  const info = data && data.info[d.symbol];
+  const scanned = info ? `<span class="tag">In the scan</span>` : `<span class="tag">Not in the scan</span>`;
+  const chg = d.change ? ` <span class="${d.change >= 0 ? "up" : "down"}">${d.change >= 0 ? "+" : ""}${d.change.toFixed(2)}%</span>` : "";
+  const byExp = {};
+  for (const c of C) { const e = byExp[c.x] ||= { x:c.x, cv:0, coi:0, pv:0, poi:0 }; if (c.k === "C") { e.cv += c.v; e.coi += c.oi; } else { e.pv += c.v; e.poi += c.oi; } }
+  const earn = info && info.earn;
+  const expRows = Object.values(byExp).sort((a, b) => a.x < b.x ? -1 : 1).map(e => {
+    const r = (e.cv + e.pv) / Math.max(e.coi + e.poi, 1);
+    return `<tr><td class="l">${expLabel(e.x)}${earn && earn <= e.x ? `<span class="er">ER</span>` : ""} <small class="muted">${Math.max(0, dteOf(e.x))}d</small></td>
+      <td class="num up">${int(e.cv)}</td><td class="num muted">${int(e.coi)}</td><td class="num down">${int(e.pv)}</td><td class="num muted">${int(e.poi)}</td>
+      <td class="num">${e.cv + e.pv ? (r >= 10 ? Math.round(r) : r.toFixed(2)) + "×" : "–"}</td></tr>`;
+  }).join("");
+  const top = C.filter(c => c.v > 0).sort((a, b) => b.v - a.v).slice(0, 40).map(c => {
+    const ratio = c.v / Math.max(c.oi, 1), otm = spot ? (c.k === "C" ? c.K / spot - 1 : 1 - c.K / spot) : 0;
+    const f = c.b > 0 && c.a > c.b ? ((c.l - c.b) / (c.a - c.b) >= 0.8 ? "ask" : (c.l - c.b) / (c.a - c.b) <= 0.2 ? "bid" : "mid") : "";
+    return `<tr><td class="l"><span class="ct ${c.k}">${c.k === "C" ? "CALL" : "PUT"}</span>${strike(c.K)} · ${expLabel(c.x)}</td>
+      <td class="num">${int(c.v)}</td><td class="num">${int(c.oi)}</td>
+      <td class="num">${c.oi ? (ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)) + "×" : `<span class="tag hot">new</span>`}</td>
+      <td class="num">${usd(c.v * c.l * 100)}</td>
+      <td class="num">${adv ? pctTxt(c.v * 100 / adv) : "–"}</td>
+      <td class="num ${otm < 0 ? "muted" : ""}">${spot ? (otm < 0 ? Math.round(-otm * 100) + "% ITM" : Math.round(otm * 100) + "%") : "–"}</td>
+      <td class="l">${f === "ask" ? `<span class="tag ask">Near ask</span>` : f === "bid" ? `<span class="tag">Near bid</span>` : f === "mid" ? `<span class="tag">Mid</span>` : `<span class="muted">–</span>`}</td></tr>`;
+  }).join("");
+  $("lkOut").innerHTML = `
+    <div class="lk-head"><h3>${esc(d.symbol)}</h3><span class="muted">${esc(d.name)}</span>
+      <b class="num">$${spot ? spot.toFixed(2) : "–"}</b>${chg} ${scanned}<span class="note">${esc(d.asOf)}</span></div>
+    <div class="mini">
+      <div><span>Call volume</span><b class="up">${int(cv)}</b></div>
+      <div><span>Put volume</span><b class="down">${int(pv)}</b></div>
+      <div><span>Put / call volume</span><b>${cv ? (pv / cv).toFixed(2) : "–"}</b></div>
+      <div><span>Open interest</span><b>${int(coi + poi)}</b></div>
+      <div><span>Volume ÷ open interest</span><b>${coi + poi ? ((cv + pv) / (coi + poi)).toFixed(2) + "×" : "–"}</b></div>
+      <div><span>Options vs stock volume</span><b>${adv ? pctTxt((cv + pv) * 100 / adv) : "–"}</b></div>
+      <div><span>Est. premium today</span><b>${usd(prem)}</b></div>
+      <div><span>Stock volume vs 30-day avg</span><b>${adv && d.shareVolume ? (d.shareVolume / adv).toFixed(1) + "×" : "–"}</b></div>
+    </div>
+    <div class="lk-grid">
+      <div><h4>By expiry</h4><div class="tablewrap"><table>
+        <thead><tr><th class="l">Expiry</th><th>Call vol</th><th>Call OI</th><th>Put vol</th><th>Put OI</th><th>Vol/OI</th></tr></thead>
+        <tbody>${expRows || `<tr><td colspan="6" class="empty">No listed options.</td></tr>`}</tbody></table></div></div>
+      <div><h4>Most active contracts</h4><div class="tablewrap"><table>
+        <thead><tr><th class="l">Contract</th><th>Volume</th><th>Open int.</th><th>Vol/OI</th><th>Premium</th><th>% of stock vol</th><th>OTM</th><th class="l">Fill</th></tr></thead>
+        <tbody>${top || `<tr><td colspan="8" class="empty">No contracts have traded yet this session.</td></tr>`}</tbody></table></div></div>
+    </div>
+    <p class="note" style="margin:10px 0 0">Volume is the latest session's (it resets at the open). Open interest updates overnight. "% of stock vol" is contracts × 100 ÷ the stock's 30-day average share volume.</p>`;
+}
+
+// ---------- alert track record ----------
+async function loadTrack(){
+  let log;
+  try { const r = await fetch("data/options_alerts.json?t=" + Math.floor(Date.now() / 600000), { cache: "no-store" }); log = await r.json(); }
+  catch { $("trSum").innerHTML = `<tr><td colspan="5" class="empty">No alerts logged yet.</td></tr>`; $("trRows").innerHTML = ""; return; }
+  const A = log.alerts || [];
+  const groups = [
+    ["All alerts", a => true],
+    ["Call alerts (bullish)", a => a.kind !== "rvol" && a.dir === 1],
+    ["Put alerts (bearish)", a => a.kind !== "rvol" && a.dir === -1],
+    ["Filled near the ask", a => a.fill === "ask"],
+    ["No earnings before expiry", a => a.kind !== "rvol" && !a.er],
+    ["Expire after earnings", a => !!a.er],
+    ["Bursts", a => a.kind === "burst"],
+    ["Ticker volume spikes", a => a.kind === "rvol"],
+    ["Sent to your phone", a => a.sent],
+  ];
+  const cell = (list, h) => {
+    const xs = list.filter(a => a.dir && a["x" + h] != null).map(a => a.dir * a["x" + h]);
+    if (!xs.length) return `<td class="num pend">pending</td>`;
+    const avg = xs.reduce((s, x) => s + x, 0) / xs.length, hit = xs.filter(x => x > 0).length / xs.length;
+    return `<td class="num"><b class="${avg >= 0 ? "up" : "down"}">${avg >= 0 ? "+" : ""}${(avg * 100).toFixed(1)}%</b><br><small class="muted">${Math.round(hit * 100)}% right · n=${xs.length}</small></td>`;
+  };
+  $("trN").textContent = `${A.length} alerts since ${A.length ? expLabel(A[0].d) : "–"}`;
+  $("trSum").innerHTML = groups.map(([name, f]) => { const L = A.filter(f); return L.length ? `<tr><td class="l">${name}</td><td class="num">${L.length}</td>${cell(L, 1)}${cell(L, 5)}${cell(L, 20)}</tr>` : ""; }).join("")
+    || `<tr><td colspan="5" class="empty">No alerts logged yet.</td></tr>`;
+  const mv = (a, h) => {
+    if (a["r" + h] == null) return `<td class="num pend">–</td>`;
+    const x = a["x" + h], adj = a.dir ? a.dir * x : null;
+    return `<td class="num"><span class="${adj == null ? "" : adj >= 0 ? "up" : "down"}" title="Stock ${a["r" + h] >= 0 ? "+" : ""}${(a["r" + h] * 100).toFixed(1)}%, vs SPY ${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%">${adj == null ? (x >= 0 ? "+" : "") + (x * 100).toFixed(1) : (adj >= 0 ? "+" : "") + (adj * 100).toFixed(1)}%</span></td>`;
+  };
+  $("trRows").innerHTML = A.slice(-60).reverse().map(a => `<tr>
+      <td class="l num">${expLabel(a.d)} <small class="muted">${esc(a.t)}</small>${a.seed ? `<span class="seedtag" title="Backfilled from the close on the day alerts launched">close</span>` : ""}</td>
+      <td class="l"><button type="button" class="btn" style="padding:1px 7px;font-weight:700" data-lookup="${esc(a.s)}">${esc(a.s)}</button> ${esc(a.title.replace(/^[^:]+: /, "").replace(a.s + " ", ""))}${a.er ? `<span class="er">ER</span>` : ""}${a.sent ? ` <small class="muted">📱</small>` : ""}</td>
+      <td class="num">$${a.spot.toFixed(2)}</td>${mv(a, 1)}${mv(a, 5)}${mv(a, 20)}</tr>`).join("")
+    || `<tr><td colspan="6" class="empty">No alerts logged yet.</td></tr>`;
+}
+
 (function(){ try{ const th = JSON.parse(localStorage.getItem("mv:theme")); if (th) document.documentElement.dataset.theme = th; }catch{} })(); // shared with Movers
 bind();
 load();
+loadTrack();
+$("lkForm").addEventListener("submit", e => { e.preventDefault(); lookup($("lkSym").value); });
+document.addEventListener("click", e => { const b = e.target.closest("[data-lookup]"); if (b) { lookup(b.dataset.lookup); $("lkH").scrollIntoView({ behavior: "smooth" }); } });
+(() => { const m = location.hash.match(/lookup=([A-Za-z.\-]{1,8})/); if (m) lookup(m[1]); else $("lkSym").value = store.get("lookup", ""); })();
 setInterval(load, 5 * 60 * 1000);
 </script>
 </body>

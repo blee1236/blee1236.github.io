@@ -1,8 +1,10 @@
-// Kalshi relay for blee1236.github.io/whales.html  (Cloudflare Worker, free plan)
+// Data relay for blee1236.github.io  (Cloudflare Worker, free plan)
 //
-// Kalshi's public trade data can't be read from a web page directly (it rejects
-// cross-site browser requests), so this Worker fetches it server-side, groups
-// fills into orders, keeps the large ones, and hands them to the page.
+//   /trades?min_usd=5000   Kalshi whale orders for kalshi.html
+//   /options?symbol=SLS    any ticker's option chain (volume, open interest) for options.html
+//
+// Kalshi and Nasdaq both reject cross-site browser requests, so this Worker fetches
+// their public data server-side and hands it to the pages.
 // No API key, no storage, no secrets: it only relays public market data.
 //
 // Deploy: Cloudflare dashboard -> Workers & Pages -> Create -> Worker ->
@@ -91,8 +93,73 @@ async function scan() {
   lastScanAt = Date.now();
 }
 
+// ---------- /options: one ticker's option chain from Nasdaq's public quote API ----------
+const NASDAQ = "https://api.nasdaq.com/api/quote";
+const NQ_HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36",
+  Accept: "application/json, text/plain, */*", Origin: "https://www.nasdaq.com", Referer: "https://www.nasdaq.com/",
+};
+const num = v => { const x = parseFloat(String(v ?? "").replace(/[$,%\s]/g, "")); return Number.isFinite(x) ? x : 0; };
+
+async function nq(path) {
+  const r = await fetch(NASDAQ + path, { headers: NQ_HEADERS });
+  if (!r.ok) throw new Error(`Nasdaq ${r.status}`);
+  const j = await r.json();
+  if (!j || !j.data || (j.status && j.status.rCode && j.status.rCode !== 200)) throw new Error("not found");
+  return j.data;
+}
+
+async function optionChain(sym) {
+  const q = "limit=5000&fromdate=all&todate=undefined&excode=oprac&callput=callput&money=all&type=all";
+  let cls = "stocks", chain;
+  try { chain = await nq(`/${sym}/option-chain?assetclass=stocks&${q}`); }
+  catch { cls = "etf"; chain = await nq(`/${sym}/option-chain?assetclass=etf&${q}`); }
+  const today = new Date(), from = new Date(today - 45 * 864e5);
+  const ymd = d => d.toISOString().slice(0, 10);
+  const [info, hist] = await Promise.all([
+    nq(`/${sym}/info?assetclass=${cls}`).catch(() => null),
+    nq(`/${sym}/historical?assetclass=${cls}&fromdate=${ymd(from)}&todate=${ymd(today)}&limit=40`).catch(() => null),
+  ]);
+  const contracts = [];
+  let exp = null;
+  for (const r of (chain.table && chain.table.rows) || []) {
+    if (r.expirygroup) { const t = Date.parse(r.expirygroup + " UTC"); exp = Number.isFinite(t) ? new Date(t).toISOString().slice(0, 10) : null; continue; }
+    if (!exp || r.strike == null) continue;
+    for (const [k, p] of [["C", "c_"], ["P", "p_"]]) {
+      const v = num(r[p + "Volume"]), oi = num(r[p + "Openinterest"]);
+      if (!v && !oi) continue;
+      contracts.push([exp, k, num(r.strike), v, oi, num(r[p + "Last"]), num(r[p + "Bid"]), num(r[p + "Ask"])]);
+    }
+  }
+  const pd = (info && (info.primaryData || {})) || {};
+  const rows = (hist && hist.tradesTable && hist.tradesTable.rows) || [];
+  const vols = rows.map(r => num(r.volume)).filter(v => v > 0).slice(0, 30);
+  return {
+    symbol: sym, name: (info && info.companyName) || sym, assetClass: cls,
+    price: num(pd.lastSalePrice) || num((chain.lastTrade || "").split("$")[1]), change: num(pd.percentageChange),
+    asOf: pd.lastTradeTimestamp || chain.lastTrade || "", marketStatus: (info && info.marketStatus) || "",
+    shareVolume: num(pd.volume), avgShareVolume: vols.length ? Math.round(vols.reduce((a, b) => a + b, 0) / vols.length) : null,
+    cols: ["exp", "type", "strike", "volume", "openInterest", "last", "bid", "ask"], contracts,
+  };
+}
+
+async function handleOptions(url, headers, ctx) {
+  const sym = (url.searchParams.get("symbol") || "").toUpperCase().replace(/[^A-Z.\-]/g, "").replace(".", "-");
+  if (!/^[A-Z][A-Z\-]{0,6}$/.test(sym)) return new Response(JSON.stringify({ error: "Enter a ticker like SLS." }), { status: 400, headers });
+  const cache = caches.default, key = new Request(`https://cache.local/options/${sym}`);
+  const hit = await cache.match(key);
+  if (hit) return new Response(await hit.text(), { headers });
+  try {
+    const body = JSON.stringify(await optionChain(sym));
+    ctx.waitUntil(cache.put(key, new Response(body, { headers: { "Cache-Control": "max-age=60" } })));
+    return new Response(body, { headers });
+  } catch (e) {
+    return new Response(JSON.stringify({ error: `No option chain found for ${sym}.`, detail: String(e.message || e) }), { status: 404, headers });
+  }
+}
+
 export default {
-  async fetch(request) {
+  async fetch(request, env, ctx) {
     const origin = request.headers.get("Origin") || "";
     const headers = {
       "Access-Control-Allow-Origin": ALLOWED_ORIGINS.includes(origin) ? origin : ALLOWED_ORIGINS[0],
@@ -103,8 +170,9 @@ export default {
     };
     if (request.method === "OPTIONS") return new Response(null, { headers });
     const url = new URL(request.url);
+    if (url.pathname === "/options") return handleOptions(url, headers, ctx);
     if (url.pathname !== "/trades") {
-      return new Response(JSON.stringify({ ok: true, usage: "/trades?min_usd=5000" }), { headers });
+      return new Response(JSON.stringify({ ok: true, usage: ["/trades?min_usd=5000", "/options?symbol=SLS"] }), { headers });
     }
     let error = null;
     if (Date.now() - lastScanAt > SCAN_EVERY_MS) {

@@ -36,6 +36,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "data" / "options_flow.json"
 HIST = ROOT / "data" / "options_history.json"   # each ticker's daily option volume, for relative volume
 STATE = ROOT / ".options_state.json"            # last scan's contract volumes (Actions cache, gitignored)
+ALERT_LOG = ROOT / "data" / "options_alerts.json"  # every alert + how the stock did afterwards
+HORIZONS = (1, 5, 20)                           # trading days after the alert
 ET = ZoneInfo("America/New_York")
 
 MAX_DTE = 45            # only expirations in the next 45 days
@@ -169,6 +171,61 @@ def where(otm):
     return f"{otm*100:.0f}% out of the money" if otm > 0 else f"{-otm*100:.0f}% in the money"
 
 
+def base_fields(r, kind):
+    return {"kind": kind, "s": r["s"], "dir": 1 if r["k"] == "C" else -1, "fill": r["f"], "er": r.get("er", 0),
+            "x": r["x"], "K": r["K"], "p": r["p"], "ratio": round(r["v"] / max(r["oi"], 1), 1)}
+
+
+def log_alerts(alerts, sent_keys, spots, session):
+    """Append this scan's alerts (all of them, sent or not) to the public track record."""
+    log = load_json(ALERT_LOG, {"alerts": []})
+    have = {a["id"] for a in log["alerts"]}
+    now = dt.datetime.now(ET).strftime("%H:%M")
+    added = 0
+    for a in alerts:
+        aid = f"{session}|{a['key']}"
+        if aid in have or not spots.get(a["s"]) or not spots.get("SPY"):
+            continue
+        log["alerts"].append({"id": aid, "d": session, "t": now, "kind": a["kind"], "s": a["s"], "dir": a["dir"],
+                              "fill": a["fill"], "er": a["er"], "x": a["x"], "K": a["K"], "p": round(a["p"]),
+                              "ratio": a["ratio"], "title": a["title"], "spot": spots[a["s"]], "spy": spots["SPY"],
+                              "sent": a["key"] in sent_keys})
+        added += 1
+    log["alerts"] = log["alerts"][-5000:]
+    return log, added
+
+
+def update_outcomes(log):
+    """Fill in 1/5/20-trading-day stock moves (and vs SPY) for alerts whose horizon has closed."""
+    today = dt.datetime.now(ET).date().isoformat()
+    pending = [a for a in log["alerts"] if any(f"r{h}" not in a for h in HORIZONS)]
+    if not pending:
+        return 0
+    start = min(a["d"] for a in pending)
+    try:
+        px = yf.download(sorted({a["s"] for a in pending} | {"SPY"}), start=start, auto_adjust=False,
+                         progress=False, threads=True)["Close"]
+    except Exception as ex:
+        print("outcome prices failed:", ex)
+        return 0
+    px.index = [d.date().isoformat() for d in px.index]
+    days = [d for d in px.index if d < today and not math.isnan(px["SPY"].get(d, float("nan")))]
+    filled = 0
+    for a in pending:
+        after = [d for d in days if d > a["d"]]
+        for h in HORIZONS:
+            if f"r{h}" in a or len(after) < h or a["s"] not in px:
+                continue
+            p1, b1 = px[a["s"]].get(after[h - 1]), px["SPY"].get(after[h - 1])
+            if p1 is None or b1 is None or math.isnan(p1) or math.isnan(b1):
+                continue
+            r = float(p1) / a["spot"] - 1
+            a[f"r{h}"] = round(r, 4)
+            a[f"x{h}"] = round(r - (float(b1) / a["spy"] - 1), 4)
+            filled += 1
+    return filled
+
+
 def find_alerts(rows, tickers, prev_seen):
     """Spikes worth a phone alert: new positions, sudden bursts, and tickers far above their normal volume."""
     out = []
@@ -183,20 +240,23 @@ def find_alerts(rows, tickers, prev_seen):
         fill = {"ask": " · filled near the ask", "bid": " · filled near the bid"}.get(r["f"], "")
         burst_usd = (r.get("d30") or 0) * r["l"] * 100
         if (r.get("d30") or 0) >= ALERT_BURST and burst_usd >= ALERT_MIN_PREMIUM:
-            out.append({"key": f"burst|{r['s']}|{r['k']}|{r['K']:g}|{r['x']}", "score": burst_usd * 2,
+            out.append({**base_fields(r, "burst"), "key": f"burst|{r['s']}|{r['k']}|{r['K']:g}|{r['x']}", "score": burst_usd * 2,
                         "title": f"Burst: {label}",
                         "msg": f"+{r['d30']:,} contracts (~{money(burst_usd)}) in the last scan window; "
                                f"{r['v']:,} today vs {r['oi']:,} open{fill}{er}", "prio": 4})
         elif (r["v"] >= 1000 and ratio >= ALERT_MIN_RATIO and r["p"] >= ALERT_MIN_PREMIUM
               and r["dte"] >= 3 and r["s"] not in etf):   # next-day index churn isn't positioning
-            out.append({"key": f"new|{r['s']}|{r['k']}|{r['K']:g}|{r['x']}", "score": r["p"] * min(ratio, 20) / 5,
+            out.append({**base_fields(r, "new"), "key": f"new|{r['s']}|{r['k']}|{r['K']:g}|{r['x']}", "score": r["p"] * min(ratio, 20) / 5,
                         "title": f"New position: {label}",
                         "msg": f"{r['v']:,} contracts vs {r['oi']:,} open ({ratio:.0f}x) · {money(r['p'])} premium · "
                                f"{where(r['otm'])}{fill}{er}", "prio": 4 if r["p"] >= 1_000_000 else 3})
     for t in tickers:
         if t.get("rvol") and t["rvol"] >= ALERT_RVOL and t["cv"] + t["pv"] >= 5000 and t["sec"] != "ETF":
             calls = t["cv"] / (t["cv"] + t["pv"])
-            out.append({"key": f"rvol|{t['s']}", "score": (t["cp"] + t["pp"]) * t["rvol"] / 10,
+            lean = 1 if calls >= 0.65 else -1 if calls <= 0.35 else 0
+            out.append({"kind": "rvol", "s": t["s"], "dir": lean, "fill": "", "er": 0, "x": None, "K": None,
+                        "p": t["cp"] + t["pp"], "ratio": t["rvol"],
+                        "key": f"rvol|{t['s']}", "score": (t["cp"] + t["pp"]) * t["rvol"] / 10,
                         "title": f"{t['s']} options volume {t['rvol']:.1f}x normal",
                         "msg": f"{t['cv'] + t['pv']:,} contracts so far vs a {t['avg']:,}/day average · "
                                f"{calls*100:.0f}% calls · {money(t['cp'] + t['pp'])} premium"
@@ -265,13 +325,14 @@ def main():
 
     rows, tickers, errors = [], [], []
     tot = {"cp": 0.0, "pp": 0.0, "cv": 0, "pv": 0}
-    today_hist = {}
+    today_hist, spots = {}, {}
     for sym, name, sector, meta, out, err in results:
         if err:
             errors.append(sym)
         spot = meta.get("spot")
         if not spot:
             continue
+        spots[sym] = round(spot, 2)
         adv = meta.get("adv") or 0
         earn = meta.get("earn")
         agg = {"cp": 0.0, "pp": 0.0, "cv": 0, "pv": 0, "u": 0, "burst": 0}
@@ -358,11 +419,20 @@ def main():
 
     now_iso = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
     topic = os.environ.get("NTFY_TOPIC", "").strip()
+    sent = []
     if topic and live and alerts:
         sent = send_alerts(alerts, topic)
-        seen.update(sent)
-        seen.update(a["key"] for a in alerts[MAX_ALERTS:])     # summarised once; don't repeat them
         print(f"sent {len(sent)} alerts ({len(alerts)} spikes)")
+    if live:
+        seen.update(a["key"] for a in alerts)                   # each spike alerts (and is logged) once a day
+        log, added = log_alerts(alerts, set(sent), spots, session)
+    else:
+        log, added = load_json(ALERT_LOG, {"alerts": []}), 0
+    filled = update_outcomes(log)
+    if added or filled:
+        log["updated"] = now_iso
+        ALERT_LOG.write_text(json.dumps(log, separators=(",", ":")), encoding="utf-8")
+        print(f"alert log: {added} new, {filled} outcomes filled, {len(log['alerts'])} total")
     STATE.write_text(json.dumps({"session": session, "at": now_iso, "vols": new_vols, "alerted": sorted(seen)},
                                 separators=(",", ":")))
     history[session] = today_hist
