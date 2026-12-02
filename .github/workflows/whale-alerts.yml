@@ -1,0 +1,52 @@
+# Pushes phone / email alerts for whale bets on Polymarket and Kalshi.
+# Never commits to the repo: alert state rides along in the Actions cache.
+# Setup: add the NTFY_TOPIC secret (and optionally SMTP_USER, SMTP_PASS, ALERT_EMAIL).
+name: Whale alerts
+
+on:
+  schedule:
+    - cron: "*/5 * * * *" # GitHub often runs these 5-15 minutes apart
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: whale-alerts
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore alert state
+        uses: actions/cache/restore@v4
+        with:
+          path: .whale_state.json
+          key: whale-state-${{ github.run_id }}
+          restore-keys: whale-state-
+
+      - name: Scan and alert
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          ALERT_EMAIL: ${{ secrets.ALERT_EMAIL }}
+          PM_MIN: ${{ vars.PM_MIN }}
+          KALSHI_MIN: ${{ vars.KALSHI_MIN }}
+          INCLUDE_SPORTS: ${{ vars.INCLUDE_SPORTS }}
+        run: python scripts/whale_alerts.py
+
+      - name: Save alert state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .whale_state.json
+          key: whale-state-${{ github.run_id }}

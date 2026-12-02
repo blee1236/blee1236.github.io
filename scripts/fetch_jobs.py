@@ -571,6 +571,7 @@ TEMPLATE = """<!DOCTYPE html>
         <li><a href="dashboard.html">Dashboard</a></li>
         <li><a href="movers.html">Movers</a></li>
         <li><a href="rollins.html">Rollins</a></li>
+        <li><a href="whales.html">Whales</a></li>
         <li><a class="active" href="jobs.html" aria-current="page">Jobs</a></li>
         <li><a href="index.html#contact">Contact</a></li>
         <li><a class="nav-cta" href="Lee_Bennett_Resume_2026.pdf" target="_blank" rel="noopener">Resume ↓</a></li>

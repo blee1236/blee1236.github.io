@@ -1,0 +1,499 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Whale Watch — Bennett Lee</title>
+<meta name="description" content="Live feed of large bets on Polymarket, with phone and email alerts for whale trades on Polymarket and Kalshi.">
+<style>
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --surface2:#f0f2f5; --ink:#15181d; --muted:#626a75; --line:#e2e5ea;
+  --accent:#1D4F91; --accent2:#B9D9EB; --up:#0f8a4f; --down:#cc2f3a; --flat:#8a929c;
+  --up-bg:rgba(15,138,79,.12); --down-bg:rgba(204,47,58,.11); --new:rgba(29,79,145,.10);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e1116; --surface:#151a21; --surface2:#1b212a; --ink:#e6e9ee; --muted:#8d96a3; --line:#252c36;
+  --accent:#7aa7ff; --accent2:#2b4466; --up:#35c27e; --down:#ff5c66; --flat:#7c8591;
+  --up-bg:rgba(53,194,126,.16); --down-bg:rgba(255,92,102,.15); --new:rgba(122,167,255,.14);
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --surface:#151a21; --surface2:#1b212a; --ink:#e6e9ee; --muted:#8d96a3; --line:#252c36;
+  --accent:#7aa7ff; --accent2:#2b4466; --up:#35c27e; --down:#ff5c66; --flat:#7c8591;
+  --up-bg:rgba(53,194,126,.16); --down-bg:rgba(255,92,102,.15); --new:rgba(122,167,255,.14);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+a{color:var(--accent)}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--muted)}
+button,input,select{font:inherit;color:var(--ink)}
+.wrap{max-width:1280px;margin:0 auto;padding:18px 16px 48px}
+.site-nav{position:sticky;top:0;z-index:15;background:#0C2340;border-bottom:3px solid #B9D9EB}
+.site-nav .in{max-width:1280px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.site-nav .brand{color:#fff;font-weight:700;text-decoration:none;font-size:15px}
+.site-nav .brand span{color:#B9D9EB}
+.site-nav ul{display:flex;gap:16px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
+.site-nav a{color:#DCE9F3;text-decoration:none;font-size:14px;font-weight:500;padding-bottom:2px;border-bottom:2px solid transparent}
+.site-nav a:hover,.site-nav a.active{color:#fff;border-bottom-color:#B9D9EB}
+.site-nav a.cta{background:#B9D9EB;color:#0C2340;font-weight:700;padding:3px 12px;border-radius:999px;border:0}
+
+.hero{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:flex-end;margin-bottom:14px}
+.hero h1{margin:0;font-size:24px;letter-spacing:-.01em}
+.hero p{margin:4px 0 0;color:var(--muted);max-width:640px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;background:var(--surface2);color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--flat)}
+.pill.live .dot{background:var(--up);box-shadow:0 0 0 3px var(--up-bg)}
+.pill.err .dot{background:var(--down)}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.filters label{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
+.filters select,.field input{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:0}
+.kpi .l{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:19px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kpi .s{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;margin-bottom:14px;align-items:start}
+.stack{display:grid;gap:14px;min-width:0}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:0;scroll-margin-top:70px}
+.panel>h2{margin:0;padding:12px 14px;font-size:15px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel>h2 .src{margin-left:auto;font-size:11px;font-weight:500;color:var(--muted)}
+.body{padding:12px 14px}
+.empty{color:var(--muted);text-align:center;padding:28px 10px}
+
+.tablewrap{overflow-x:auto;max-height:720px;overflow-y:auto}
+table{border-collapse:collapse;width:100%}
+th,td{padding:7px 8px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{position:sticky;top:0;background:var(--surface);font-size:12px;color:var(--muted);font-weight:600;z-index:1}
+td.r,th.r{text-align:right;white-space:nowrap}
+td.t{white-space:nowrap;color:var(--muted);font-size:12px}
+td.m a{color:var(--ink);text-decoration:none;font-weight:550}
+td.m a:hover{color:var(--accent);text-decoration:underline}
+td.m small{display:block;color:var(--muted);font-size:11px}
+tr.fresh td{background:var(--new)}
+.bet{display:inline-block;font-size:12px;font-weight:650;border-radius:6px;padding:1px 7px;white-space:nowrap}
+.bet.buy{background:var(--up-bg);color:var(--up)} .bet.sell{background:var(--down-bg);color:var(--down)}
+.size{font-weight:700}
+.tier{display:inline-block;font-size:10px;font-weight:700;border-radius:4px;padding:0 5px;margin-left:5px;background:var(--accent);color:#fff;vertical-align:1px}
+.who a{color:var(--muted);font-size:12px}
+
+.bars{display:grid;gap:9px}
+.bar .top{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.bar .top a{color:var(--ink);text-decoration:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .top a:hover{color:var(--accent)}
+.bar .track{height:7px;border-radius:4px;background:var(--surface2);margin-top:4px;overflow:hidden;display:flex}
+.bar .track i{display:block;height:100%}
+.bar .track i.b{background:var(--up)} .bar .track i.s{background:var(--down)}
+
+.field{display:grid;gap:4px;margin-bottom:10px;font-size:13px}
+.field input{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{font-size:12px;color:var(--muted);margin:6px 0 0}
+.hist{display:grid;gap:8px;margin-top:10px;max-height:320px;overflow-y:auto}
+.hist div{border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:13px}
+.hist b{display:block}
+ol.steps{margin:0;padding-left:20px;display:grid;gap:6px}
+code{background:var(--surface2);border-radius:4px;padding:1px 5px;font-size:12px}
+.links a{display:block;padding:4px 0}
+footer{color:var(--muted);font-size:12px;margin-top:8px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+@media (max-width:560px){.hide-sm{display:none}}
+</style>
+</head>
+<body>
+<nav class="site-nav" aria-label="Main"><div class="in">
+  <a class="brand" href="index.html">Bennett <span>Lee</span></a>
+  <ul>
+    <li><a href="index.html#education">Education</a></li>
+    <li><a href="index.html#experience">Experience</a></li>
+    <li><a href="index.html#additional">Additional</a></li>
+    <li><a href="research.html">Research</a></li>
+    <li><a href="dashboard.html">Dashboard</a></li>
+    <li><a href="movers.html">Movers</a></li>
+    <li><a href="rollins.html">Rollins</a></li>
+    <li><a class="active" href="whales.html" aria-current="page">Whales</a></li>
+    <li><a href="jobs.html">Jobs</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+    <li><a class="cta" href="Lee_Bennett_Resume_2026.pdf" target="_blank" rel="noopener">Resume ↓</a></li>
+  </ul>
+</div></nav>
+
+<main class="wrap">
+  <header class="hero">
+    <div>
+      <h1>Whale Watch</h1>
+      <p>Large bets on Polymarket as they hit the tape, refreshed every 15 seconds. Kalshi whales arrive through the 24/7 alert job below.</p>
+    </div>
+    <div class="spacer"></div>
+    <span class="pill" id="status" role="status"><span class="dot"></span><span id="statusText">Connecting…</span></span>
+    <button class="btn" id="pauseBtn" type="button" aria-pressed="false">Pause</button>
+  </header>
+
+  <section class="filters" aria-label="Filters">
+    <label>Minimum bet
+      <select id="minSize">
+        <option value="5000">$5k</option><option value="10000">$10k</option><option value="25000">$25k</option>
+        <option value="50000">$50k</option><option value="100000">$100k</option><option value="250000">$250k</option>
+      </select>
+    </label>
+    <label>Side
+      <select id="side"><option value="">Buys &amp; sells</option><option value="BUY">Buys only</option><option value="SELL">Sells only</option></select>
+    </label>
+    <label><input type="checkbox" id="hideSports" checked> Hide sports &amp; esports</label>
+    <label><input type="checkbox" id="hideCrypto" checked> Hide short-term crypto</label>
+    <label><input type="checkbox" id="hideSure" checked> Hide near-certain (≥97¢ or ≤3¢)</label>
+  </section>
+
+  <section class="strip" aria-label="Summary">
+    <div class="kpi"><div class="l">Whale bets shown</div><div class="v num" id="kCount">–</div><div class="s" id="kSpan">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Whale money</div><div class="v num" id="kVol">–</div><div class="s" id="kSplit">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Largest bet</div><div class="v num" id="kMax">–</div><div class="s" id="kMaxMkt">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Most whale money</div><div class="v" id="kTop">–</div><div class="s num" id="kTopV">&nbsp;</div></div>
+    <div class="kpi"><div class="l">Wallets</div><div class="v num" id="kWallets">–</div><div class="s" id="kRepeat">&nbsp;</div></div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" id="feed" aria-labelledby="feedH">
+      <h2 id="feedH">Live whale feed <span class="src">Polymarket Data API · taker trades</span></h2>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>When</th><th>Market</th><th>Bet</th><th class="r">Price</th><th class="r">Size</th><th class="hide-sm">Trader</th></tr></thead>
+          <tbody id="rows"><tr><td colspan="6" class="empty">Loading the latest large trades…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="flowH">
+        <h2 id="flowH">Where the whale money is going</h2>
+        <div class="body"><div class="bars" id="flow"><div class="empty">Waiting for trades…</div></div>
+          <p class="note"><span class="up">■</span> buys &nbsp; <span class="down">■</span> sells, across the trades in the feed.</p></div>
+      </section>
+      <section class="panel" aria-labelledby="repH">
+        <h2 id="repH">Repeat whales</h2>
+        <div class="body"><div class="bars" id="repeat"><div class="empty">No wallet has placed two whale bets yet.</div></div></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="grid">
+    <section class="panel" id="alerts" aria-labelledby="alH">
+      <h2 id="alH">Alerts</h2>
+      <div class="body">
+        <div class="field">
+          <label for="topic">Your ntfy topic (stays in this browser only)</label>
+          <div class="row"><input id="topic" type="text" autocomplete="off" spellcheck="false" placeholder="your-private-topic-name" style="flex:1;min-width:180px">
+          <button class="btn" type="button" id="saveTopic">Save</button><button class="btn" type="button" id="testPush">Send test</button></div>
+        </div>
+        <div class="field">
+          <label for="alertMin">Alert me on bets of at least</label>
+          <select id="alertMin"><option value="25000">$25k</option><option value="50000">$50k</option><option value="100000">$100k</option><option value="250000">$250k</option><option value="500000">$500k</option></select>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="browserNotify"> Desktop notifications while this page is open</label>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <label><input type="checkbox" id="pagePush"> Also push to my phone from this page</label>
+        </div>
+        <p class="note">Leave the phone push off if the 24/7 job below is set up, or you'll get every alert twice.</p>
+        <h3 style="font-size:13px;margin:16px 0 0">Recent alerts on your topic (last 12 hours, Polymarket + Kalshi)</h3>
+        <div class="hist" id="hist"><div class="muted">Save your ntfy topic to see alerts from the 24/7 job here.</div></div>
+      </div>
+    </section>
+
+    <div class="stack">
+      <section class="panel" aria-labelledby="setupH">
+        <h2 id="setupH">24/7 phone &amp; email alerts</h2>
+        <div class="body">
+          <p style="margin-top:0">A GitHub Action checks Polymarket and Kalshi every 5 minutes, even when this page is closed, and pushes new whale bets to your phone.</p>
+          <ol class="steps">
+            <li>Install the free <b>ntfy</b> app (iOS or Android) and subscribe to a hard-to-guess topic name.</li>
+            <li>In GitHub → repo <b>Settings → Secrets and variables → Actions</b>, add the secret <code>NTFY_TOPIC</code> with that name.</li>
+            <li>Optional email digest: add <code>SMTP_USER</code>, <code>SMTP_PASS</code> (a Gmail app password) and <code>ALERT_EMAIL</code>.</li>
+            <li>Optional thresholds (repo <b>Variables</b>): <code>PM_MIN</code> (default 50000) and <code>KALSHI_MIN</code> (default 25000).</li>
+          </ol>
+          <p class="note">GitHub runs scheduled jobs every 5–15 minutes, so the job's alerts lag the live feed by a few minutes.</p>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="kH">
+        <h2 id="kH">Kalshi &amp; other trackers</h2>
+        <div class="body links">
+          <p style="margin-top:0" class="muted">Kalshi doesn't let web pages read its trade feed directly, so Kalshi whales show up in your alert history above, through the 24/7 job.</p>
+          <a href="https://kalshi.com/markets" target="_blank" rel="noopener">Kalshi markets ↗</a>
+          <a href="https://polymarket.com/" target="_blank" rel="noopener">Polymarket ↗</a>
+          <a href="https://polywhaler.com/" target="_blank" rel="noopener">Polywhaler ↗</a>
+          <a href="https://polyalerthub.com/" target="_blank" rel="noopener">PolyAlert Hub ↗</a>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer>Data: Polymarket public Data and Gamma APIs; Kalshi public market data (alert job). Trade sizes are shares × price in USDC. Not investment advice.</footer>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const API = "https://data-api.polymarket.com/v2/trades";
+  const GAMMA = "https://gamma-api.polymarket.com/events?slug=";
+  const POLL_MS = 15000, KEEP = 600;
+  const $ = id => document.getElementById(id);
+
+  // ---------- settings (per-viewer, browser only)
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("whales:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem("whales:" + k, JSON.stringify(v)); } catch {} },
+  };
+  const S = Object.assign({ minSize: 10000, side: "", hideSports: true, hideCrypto: true, hideSure: true,
+    alertMin: 50000, browserNotify: false, pagePush: false, topic: "" }, store.get("settings", {}));
+  const save = () => store.set("settings", S);
+
+  // ---------- state
+  const trades = new Map();       // key -> trade
+  const tags = new Map(Object.entries(store.get("tags", {})));  // event_slug -> [tags]
+  const pendingTags = new Set();
+  let paused = false, firstLoad = true, lastOk = 0;
+  const alerted = new Set();
+  const fresh = new Set();
+
+  const key = t => [t.transaction_hash, t.token_id, t.side, t.size, t.proxy_wallet].join("|");
+  const usd = t => Number(t.size) * Number(t.price);
+  const fmt$ = v => v >= 1e6 ? "$" + (v / 1e6).toFixed(2) + "M" : v >= 1e3 ? "$" + (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + "k" : "$" + Math.round(v);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ago = ts => { const s = Math.max(0, Date.now() / 1000 - ts); return s < 60 ? Math.floor(s) + "s ago" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; };
+  const etTime = ts => new Date(ts * 1000).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) + " ET";
+  const marketUrl = t => "https://polymarket.com/event/" + encodeURIComponent(t.event_slug || t.slug || "");
+  const walletUrl = w => "https://polymarket.com/profile/" + encodeURIComponent(w);
+  const traderName = t => t.name && !/^0x[0-9a-f]{40}/i.test(t.name) ? t.name : t.pseudonym || (t.proxy_wallet || "").slice(0, 8) + "…";
+
+  const SPORTS_TAGS = new Set(["sports", "esports", "games"]);
+  const SPORTS_RX = /\bvs\.?\s|map \d|game \d|\bo\/u\b|spread:|\(bo\d\)|set \d winner|total (goals|points|kills|maps)/i;
+  const CRYPTO_RX = /up or down|\b(btc|eth|sol|xrp|bitcoin|ethereum|solana)\b.*\b(\d{1,2}(:\d\d)?\s?(am|pm)|above|below|price)/i;
+  const isSports = t => { const tg = tags.get(t.event_slug); return tg ? tg.some(x => SPORTS_TAGS.has(x)) : SPORTS_RX.test(t.title || ""); };
+  const isCrypto = t => CRYPTO_RX.test(t.title || "");
+  const isSure = t => Number(t.price) >= 0.97 || Number(t.price) <= 0.03;
+
+  const pass = t => usd(t) >= S.minSize && (!S.side || t.side === S.side) &&
+    !(S.hideSports && isSports(t)) && !(S.hideCrypto && isCrypto(t)) && !(S.hideSure && isSure(t));
+
+  // ---------- data
+  async function fetchTrades() {
+    const amt = Math.min(S.minSize, 5000);   // pull a wider net so changing the filter is instant
+    const url = `${API}?filter_type=CASH&filter_amount=${amt}&taker_only=true&limit=500`;
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    return d.data || [];
+  }
+
+  async function lookupTags() {
+    const slugs = [...new Set([...trades.values()].map(t => t.event_slug).filter(s => s && !tags.has(s) && !pendingTags.has(s)))].slice(0, 12);
+    if (!slugs.length) return false;
+    slugs.forEach(s => pendingTags.add(s));
+    await Promise.all(slugs.map(async s => {
+      try {
+        const r = await fetch(GAMMA + encodeURIComponent(s));
+        const d = r.ok ? await r.json() : [];
+        const ev = Array.isArray(d) ? d[0] : null;
+        tags.set(s, ev ? (ev.tags || []).map(x => String(x.slug || "").toLowerCase()) : []);
+      } catch { /* leave for retry */ }
+      pendingTags.delete(s);
+    }));
+    const obj = Object.fromEntries([...tags].slice(-800));
+    store.set("tags", obj);
+    return true;
+  }
+
+  async function tick() {
+    if (paused) return;
+    try {
+      const rows = await fetchTrades();
+      let added = 0;
+      for (const t of rows) {
+        const k = key(t);
+        if (trades.has(k)) continue;
+        trades.set(k, t); added++;
+        if (!firstLoad) fresh.add(k);
+      }
+      // trim oldest
+      if (trades.size > KEEP) {
+        [...trades.entries()].sort((a, b) => a[1].timestamp - b[1].timestamp).slice(0, trades.size - KEEP).forEach(([k]) => trades.delete(k));
+      }
+      lastOk = Date.now();
+      setStatus("live", `Live · updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}`);
+      render();
+      if (await lookupTags()) render();
+      if (firstLoad) { for (const k of trades.keys()) alerted.add(k); firstLoad = false; }
+      else notifyNew();
+    } catch (e) {
+      setStatus("err", "Connection problem, retrying…");
+    }
+    setTimeout(() => { fresh.clear(); }, 9000);
+  }
+
+  function setStatus(kind, text) {
+    $("status").className = "pill " + (kind === "live" ? "live" : kind === "err" ? "err" : "");
+    $("statusText").textContent = text;
+  }
+
+  // ---------- render
+  function render() {
+    const list = [...trades.entries()].filter(([, t]) => pass(t)).sort((a, b) => b[1].timestamp - a[1].timestamp);
+    const tb = $("rows");
+    if (!list.length) {
+      tb.innerHTML = `<tr><td colspan="6" class="empty">No trades match these filters yet. Try a lower minimum or untick a filter.</td></tr>`;
+    } else {
+      tb.innerHTML = list.slice(0, 250).map(([k, t]) => {
+        const v = usd(t), buy = t.side === "BUY";
+        const tier = v >= 250000 ? "250k+" : v >= 100000 ? "100k+" : "";
+        return `<tr class="${fresh.has(k) ? "fresh" : ""}">
+          <td class="t" title="${esc(etTime(t.timestamp))}">${ago(t.timestamp)}</td>
+          <td class="m"><a href="${esc(marketUrl(t))}" target="_blank" rel="noopener">${esc(t.title)}</a></td>
+          <td><span class="bet ${buy ? "buy" : "sell"}">${buy ? "Buy" : "Sell"} ${esc(t.outcome)}</span></td>
+          <td class="r num">${Math.round(Number(t.price) * 100)}¢</td>
+          <td class="r num"><span class="size">${fmt$(v)}</span>${tier ? `<span class="tier">${tier}</span>` : ""}</td>
+          <td class="who hide-sm"><a href="${esc(walletUrl(t.proxy_wallet))}" target="_blank" rel="noopener">${esc(traderName(t))}</a></td>
+        </tr>`;
+      }).join("");
+    }
+    renderStats(list.map(([, t]) => t));
+  }
+
+  function renderStats(list) {
+    const total = list.reduce((s, t) => s + usd(t), 0);
+    const buys = list.filter(t => t.side === "BUY").reduce((s, t) => s + usd(t), 0);
+    $("kCount").textContent = list.length.toLocaleString();
+    $("kSpan").textContent = list.length ? "since " + ago(Math.min(...list.map(t => t.timestamp))).replace(" ago", "") + " ago" : " ";
+    $("kVol").textContent = list.length ? fmt$(total) : "–";
+    $("kSplit").textContent = list.length ? `${Math.round(buys / total * 100)}% buys · ${Math.round((total - buys) / total * 100)}% sells` : " ";
+    const max = list.reduce((m, t) => (!m || usd(t) > usd(m) ? t : m), null);
+    $("kMax").textContent = max ? fmt$(usd(max)) : "–";
+    $("kMaxMkt").textContent = max ? `${max.side === "BUY" ? "Buy" : "Sell"} ${max.outcome} · ${max.title}` : " ";
+
+    // by market
+    const byM = new Map();
+    for (const t of list) {
+      const m = byM.get(t.slug) || { title: t.title, url: marketUrl(t), b: 0, s: 0, n: 0 };
+      t.side === "BUY" ? (m.b += usd(t)) : (m.s += usd(t)); m.n++;
+      byM.set(t.slug, m);
+    }
+    const top = [...byM.values()].sort((a, b) => (b.b + b.s) - (a.b + a.s)).slice(0, 8);
+    $("kTop").textContent = top[0] ? top[0].title : "–";
+    $("kTopV").textContent = top[0] ? `${fmt$(top[0].b + top[0].s)} in ${top[0].n} bet${top[0].n > 1 ? "s" : ""}` : " ";
+    const maxM = top[0] ? top[0].b + top[0].s : 1;
+    $("flow").innerHTML = top.length ? top.map(m => `<div class="bar">
+        <div class="top"><a href="${esc(m.url)}" target="_blank" rel="noopener" title="${esc(m.title)}">${esc(m.title)}</a><span class="num">${fmt$(m.b + m.s)}</span></div>
+        <div class="track" style="width:${Math.max(6, (m.b + m.s) / maxM * 100)}%"><i class="b" style="flex:${m.b}"></i><i class="s" style="flex:${m.s}"></i></div>
+      </div>`).join("") : `<div class="empty">Waiting for trades…</div>`;
+
+    // repeat wallets
+    const byW = new Map();
+    for (const t of list) {
+      const w = byW.get(t.proxy_wallet) || { name: traderName(t), wallet: t.proxy_wallet, v: 0, n: 0, mk: new Set() };
+      w.v += usd(t); w.n++; w.mk.add(t.title); byW.set(t.proxy_wallet, w);
+    }
+    $("kWallets").textContent = byW.size ? byW.size.toLocaleString() : "–";
+    const reps = [...byW.values()].filter(w => w.n > 1).sort((a, b) => b.v - a.v).slice(0, 8);
+    $("kRepeat").textContent = reps.length ? `${reps.length} placed 2+ whale bets` : " ";
+    const maxW = reps[0] ? reps[0].v : 1;
+    $("repeat").innerHTML = reps.length ? reps.map(w => `<div class="bar">
+        <div class="top"><a href="${esc(walletUrl(w.wallet))}" target="_blank" rel="noopener" title="${esc([...w.mk].join(" · "))}">${esc(w.name)}</a><span class="num">${fmt$(w.v)} · ${w.n} bets</span></div>
+        <div class="track" style="width:${Math.max(6, w.v / maxW * 100)}%"><i class="b" style="flex:1;background:var(--accent)"></i></div>
+        <div class="muted" style="font-size:11px;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc([...w.mk].slice(0, 3).join(" · "))}</div>
+      </div>`).join("") : `<div class="empty">No wallet has placed two whale bets yet.</div>`;
+  }
+
+  // ---------- alerts
+  const validTopic = s => /^[A-Za-z0-9_-]{1,64}$/.test(s);
+
+  async function ntfy(title, message, click, priority = 4) {
+    if (!validTopic(S.topic)) return false;
+    try {
+      const r = await fetch("https://ntfy.sh/", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic: S.topic, title, message, click, priority, tags: ["whale"] }) });
+      return r.ok;
+    } catch { return false; }
+  }
+
+  function notifyNew() {
+    const hits = [...trades.entries()].filter(([k, t]) => !alerted.has(k) && pass(t) && usd(t) >= S.alertMin);
+    for (const [k] of trades) alerted.add(k);
+    for (const [, t] of hits.slice(0, 5)) {
+      const title = `${fmt$(usd(t))} ${t.side === "BUY" ? "buy" : "sell"}: ${t.outcome} @ ${Math.round(Number(t.price) * 100)}¢`;
+      const body = `${t.title} · ${traderName(t)}`;
+      if (S.browserNotify && "Notification" in window && Notification.permission === "granted") {
+        try { const n = new Notification("🐋 " + title, { body, tag: key(t) }); n.onclick = () => window.open(marketUrl(t), "_blank"); } catch {}
+      }
+      if (S.pagePush) ntfy("Polymarket whale: " + title, body, marketUrl(t));
+    }
+  }
+
+  async function loadHistory() {
+    const box = $("hist");
+    if (!validTopic(S.topic)) { box.innerHTML = `<div class="muted">Save your ntfy topic to see alerts from the 24/7 job here.</div>`; return; }
+    try {
+      const r = await fetch(`https://ntfy.sh/${encodeURIComponent(S.topic)}/json?poll=1&since=12h`);
+      const lines = (await r.text()).split("\n").filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } })
+        .filter(m => m && m.event === "message").sort((a, b) => b.time - a.time).slice(0, 40);
+      box.innerHTML = lines.length ? lines.map(m => `<div><b>${m.click ? `<a href="${esc(m.click)}" target="_blank" rel="noopener">${esc(m.title || "Alert")}</a>` : esc(m.title || "Alert")}</b>
+        <span class="muted">${esc(m.message || "")}</span><br><small class="muted">${esc(etTime(m.time))}</small></div>`).join("")
+        : `<div class="muted">No alerts on this topic in the last 12 hours.</div>`;
+    } catch { box.innerHTML = `<div class="muted">Couldn't reach ntfy.sh.</div>`; }
+  }
+
+  // ---------- controls
+  function bind() {
+    const sel = (id, k, num) => { $(id).value = String(S[k]); $(id).addEventListener("change", e => { S[k] = num ? Number(e.target.value) : e.target.value; save(); render(); if (id === "minSize") tick(); }); };
+    const chk = (id, k) => { $(id).checked = !!S[k]; $(id).addEventListener("change", e => { S[k] = e.target.checked; save(); render(); }); };
+    sel("minSize", "minSize", true); sel("side", "side", false); sel("alertMin", "alertMin", true);
+    chk("hideSports", "hideSports"); chk("hideCrypto", "hideCrypto"); chk("hideSure", "hideSure"); chk("pagePush", "pagePush");
+    $("browserNotify").checked = S.browserNotify && "Notification" in window && Notification.permission === "granted";
+    $("browserNotify").addEventListener("change", async e => {
+      if (e.target.checked) {
+        if (!("Notification" in window)) { alert("This browser doesn't support notifications."); e.target.checked = false; return; }
+        const p = await Notification.requestPermission();
+        e.target.checked = p === "granted";
+      }
+      S.browserNotify = e.target.checked; save();
+    });
+    $("topic").value = S.topic || "";
+    $("saveTopic").addEventListener("click", () => {
+      const v = $("topic").value.trim();
+      if (v && !validTopic(v)) { alert("Use letters, numbers, - or _ only (max 64)."); return; }
+      S.topic = v; save(); loadHistory();
+    });
+    $("testPush").addEventListener("click", async () => {
+      const v = $("topic").value.trim();
+      if (!validTopic(v)) { alert("Enter your ntfy topic first."); return; }
+      S.topic = v; save();
+      const ok = await ntfy("Whale Watch test", "If you see this, phone alerts are working.", location.href, 3);
+      $("testPush").textContent = ok ? "Sent ✓" : "Failed";
+      setTimeout(() => { $("testPush").textContent = "Send test"; }, 3000);
+      loadHistory();
+    });
+    $("pauseBtn").addEventListener("click", () => {
+      paused = !paused;
+      $("pauseBtn").setAttribute("aria-pressed", String(paused));
+      $("pauseBtn").textContent = paused ? "Resume" : "Pause";
+      if (paused) setStatus("", "Paused"); else tick();
+    });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - lastOk > POLL_MS) tick(); });
+  }
+
+  bind();
+  tick();
+  loadHistory();
+  setInterval(tick, POLL_MS);
+  setInterval(loadHistory, 60000);
+  setInterval(render, 30000);   // keep "x ago" fresh
+})();
+</script>
+</body>
+</html>
