@@ -69,6 +69,18 @@ td.empty{text-align:center;color:var(--muted);padding:28px}
 .ct{display:inline-block;font-weight:700;font-size:11px;padding:1px 7px;border-radius:5px;margin-right:6px}
 .ct.C{background:var(--up-soft);color:var(--up)} .ct.P{background:var(--down-soft);color:var(--down)}
 .prem{font-weight:700}
+.seg{display:inline-flex;gap:3px;background:var(--surface2);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;border-radius:999px;padding:4px 12px;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.er{display:inline-block;font-size:10px;font-weight:700;padding:0 5px;border-radius:4px;margin-left:6px;background:#f6e7b8;color:#6b4e00;vertical-align:1px}
+:root[data-theme="dark"] .er{background:#4a3b0f;color:#f2d98a}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]) .er{background:#4a3b0f;color:#f2d98a} }
+.burst{color:var(--accent);font-weight:600}
+.spk{display:grid;grid-template-columns:52px 1fr 58px;gap:8px;align-items:center;font-size:12px;cursor:pointer;border-radius:6px;padding:3px 4px;margin:0 -4px;background:none;border:0;text-align:left;width:calc(100% + 8px)}
+.spk:hover,.spk.sel{background:var(--surface2)}
+.spk b{font-size:13px}
+.spk small{display:block;color:var(--muted);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spk .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--surface2);color:var(--muted)}
 .tag.ask{background:var(--acc-soft);color:var(--accent)}
 .tag.hot{background:var(--acc-soft);color:var(--accent)}
@@ -129,13 +141,17 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
     <div class="kpi"><div class="l">Call premium today</div><div class="v num up" id="kCall">–</div><div class="s" id="kCallS">&nbsp;</div></div>
     <div class="kpi"><div class="l">Put premium today</div><div class="v num down" id="kPut">–</div><div class="s" id="kPutS">&nbsp;</div></div>
     <div class="kpi"><div class="l">Call / put premium</div><div class="v num" id="kRatio">–</div><div class="split" id="kSplit"></div></div>
-    <div class="kpi"><div class="l">Largest position shown</div><div class="v num" id="kMax">–</div><div class="s" id="kMaxS">&nbsp;</div></div>
+    <div class="kpi"><div class="l" id="kMaxL">Largest position shown</div><div class="v num" id="kMax">–</div><div class="s" id="kMaxS">&nbsp;</div></div>
     <div class="kpi"><div class="l">Most options money</div><div class="v" id="kTop">–</div><div class="s num" id="kTopS">&nbsp;</div></div>
   </section>
 
   <section class="filters" aria-label="Filters">
+    <div class="seg" role="group" aria-label="View">
+      <button type="button" data-view="money" aria-pressed="true">Biggest money</button>
+      <button type="button" data-view="spike" aria-pressed="false">Volume spikes</button>
+    </div>
     <label>Min premium
-      <select id="fMin"><option value="100000">$100k</option><option value="250000">$250k</option><option value="500000">$500k</option><option value="1000000">$1M</option><option value="5000000">$5M</option></select>
+      <select id="fMin"><option value="25000">$25k</option><option value="50000">$50k</option><option value="100000">$100k</option><option value="250000">$250k</option><option value="500000">$500k</option><option value="1000000">$1M</option><option value="5000000">$5M</option></select>
     </label>
     <label>Type
       <select id="fType"><option value="">Calls &amp; puts</option><option value="C">Calls</option><option value="P">Puts</option></select>
@@ -158,15 +174,24 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
         <table>
           <thead><tr>
             <th class="l">Ticker</th><th class="l">Contract</th><th data-sort="dte">DTE</th>
-            <th data-sort="p">Premium</th><th data-sort="v">Volume</th><th data-sort="oi">Open int.</th><th data-sort="r">Vol/OI</th>
+            <th data-sort="p">Premium</th><th data-sort="v">Volume</th><th data-sort="oi">Open int.</th><th data-sort="r" title="Today's volume ÷ open interest">Vol/OI</th>
+            <th data-sort="adv" title="Contracts × 100 as a share of the stock's average daily share volume">% of stock vol</th>
+            <th data-sort="d30" title="Contracts traded since the previous scan">Since last scan</th>
             <th>Last</th><th class="l">Fill</th><th data-sort="iv" class="hide-sm">IV</th><th data-sort="otm">OTM</th><th data-sort="t" class="hide-sm">Last trade</th>
           </tr></thead>
-          <tbody id="rows"><tr><td colspan="12" class="empty">Loading today's options flow…</td></tr></tbody>
+          <tbody id="rows"><tr><td colspan="14" class="empty">Loading today's options flow…</td></tr></tbody>
         </table>
       </div>
     </section>
 
     <div class="stack">
+      <section class="panel" aria-labelledby="spkH">
+        <h2 id="spkH">Unusual volume by ticker <small id="spkMode"></small></h2>
+        <div class="body">
+          <div class="bars" id="spk"></div>
+          <p class="note" style="margin:10px 0 0" id="spkNote"></p>
+        </div>
+      </section>
       <section class="panel" aria-labelledby="tkH">
         <h2 id="tkH">Calls vs puts by ticker</h2>
         <div class="body">
@@ -179,6 +204,7 @@ footer{margin-top:14px;color:var(--muted);font-size:12px;display:flex;flex-wrap:
         <div class="body note">
           <p><b>Premium</b> is today's volume × last price × 100: roughly the dollars put into that contract today.</p>
           <p><b>Same-day expiries</b> are hidden by default: 0DTE contracts are mostly intraday trading, where volume always beats open interest.</p>
+          <p><b>Volume spikes</b> ranks contracts against their own baseline instead of by dollars, so a quiet $40 stock can outrank MU: volume vs open interest, size vs the stock's normal share volume, and what traded since the last scan. <span class="er">ER</span> marks contracts that expire after the next earnings report.</p>
           <p><b>Unusual</b> means today's volume is above open interest, so most of it is probably new positions, not traders closing old ones.</p>
           <p><b>Fill</b> compares the last trade to the current bid/ask. "Near ask" leans buyer-driven, "near bid" leans seller-driven. It's a hint, not proof.</p>
           <p>This screens daily volume. It can't separate one block from many small trades or show sweeps; that needs a paid trade-by-trade feed.</p>
@@ -206,18 +232,27 @@ const usd = n => n >= 1e9 ? "$"+(n/1e9).toFixed(2)+"B" : n >= 1e6 ? "$"+(n/1e6).
 const int = n => Number(n).toLocaleString("en-US");
 const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const expLabel = x => { const [y,m,d] = x.split("-").map(Number); return `${MON[m-1]} ${d}${y !== new Date().getFullYear() ? " '"+String(y).slice(2) : ""}`; };
+const ratioTxt = r => { const x = r.v / Math.max(r.oi, 1); return (x >= 10 ? Math.round(x) : x.toFixed(1)) + "×"; };
 const strike = k => "$" + (k % 1 ? k.toFixed(k*10 % 1 ? 2 : 1) : k);
 
-let data = null, sortKey = "p", sortDir = -1;
-const F = Object.assign({ min:"250000", type:"", dte:"45", sym:"", zero:true, unusual:true, itm:true, ask:false, etf:true }, store.get("filters", {}));
+let data = null, sortKey = null, sortDir = -1;
+const F = Object.assign({ view:"money", smin:"25000", min:"250000", type:"", dte:"45", sym:"", zero:true, unusual:true, itm:true, ask:false, etf:true }, store.get("filters", {}));
 const ctl = { min:"fMin", type:"fType", dte:"fDte", sym:"fSym", zero:"fZero", unusual:"fUnusual", itm:"fItm", ask:"fAsk", etf:"fEtf" };
+
+const minKey = () => F.view === "spike" ? "smin" : "min";
+function syncView(){
+  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.view === F.view)));
+  $("fMin").value = F[minKey()];
+  $("tblH").firstChild.textContent = F.view === "spike" ? "Volume spikes " : "Large options positions ";
+}
 
 function bind(){
   for (const [k, id] of Object.entries(ctl)) {
     const el = $(id);
-    if (el.type === "checkbox") el.checked = !!F[k]; else el.value = F[k];
+    if (el.type === "checkbox") el.checked = !!F[k]; else el.value = k === "min" ? F[minKey()] : F[k];
     el.addEventListener(el.type === "search" ? "input" : "change", () => {
-      F[k] = el.type === "checkbox" ? el.checked : el.type === "search" ? el.value.trim().toUpperCase() : el.value;
+      const v = el.type === "checkbox" ? el.checked : el.type === "search" ? el.value.trim().toUpperCase() : el.value;
+      if (k === "min") F[minKey()] = v; else F[k] = v;
       store.set("filters", F); render();
     });
   }
@@ -230,6 +265,14 @@ function bind(){
     const b = e.target.closest("[data-s]"); if (!b) return;
     F.sym = F.sym === b.dataset.s ? "" : b.dataset.s; $("fSym").value = F.sym; store.set("filters", F); render();
   });
+  $("spk").addEventListener("click", e => {
+    const b = e.target.closest("[data-s]"); if (!b) return;
+    F.sym = F.sym === b.dataset.s ? "" : b.dataset.s; $("fSym").value = F.sym; store.set("filters", F); render();
+  });
+  document.querySelectorAll("[data-view]").forEach(b => b.addEventListener("click", () => {
+    F.view = b.dataset.view; sortKey = null; store.set("filters", F); syncView(); render();
+  }));
+  syncView();
   $("refresh").onclick = () => load(true);
   $("theme").onclick = () => {
     const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
@@ -246,7 +289,7 @@ async function load(manual){
     render();
   } catch (e) {
     $("status").className = "pill"; $("statusText").textContent = "Couldn't load the options data";
-    if (!data) $("rows").innerHTML = `<tr><td colspan="12" class="empty">The options file isn't available yet. The scan runs every 30 minutes on market days.</td></tr>`;
+    if (!data) $("rows").innerHTML = `<tr><td colspan="14" class="empty">The options file isn't available yet. The scan runs every 30 minutes on market days.</td></tr>`;
   }
 }
 
@@ -271,7 +314,8 @@ function render(){
   const cs = T.cp + T.pp ? T.cp / (T.cp + T.pp) * 100 : 50;
   $("kSplit").innerHTML = `<i style="width:${cs}%;background:var(--up)"></i><i style="width:${100-cs}%;background:var(--down)"></i>`;
 
-  const min = +F.min, dte = +F.dte;
+  const min = +F[minKey()], dte = +F.dte;
+  const key = sortKey || (F.view === "spike" ? "r" : "p");
   let rows = data.rows.filter(r => {
     const info = data.info[r.s] || {};
     if (r.p < min || r.dte > dte) return false;
@@ -284,13 +328,22 @@ function render(){
     if (!F.etf && info.sec === "ETF") return false;
     return true;
   });
-  const val = r => sortKey === "r" ? r.v / Math.max(r.oi, 1) : r[sortKey];
-  rows.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : b.p - a.p) * sortDir);
-  document.querySelectorAll("th[data-sort]").forEach(th => th.classList.toggle("on", th.dataset.sort === sortKey));
+  const val = r => key === "r" ? r.v / Math.max(r.oi, 1) : (r[key] ?? -1);
+  const dir = sortKey ? sortDir : -1;
+  rows.sort((a, b) => (val(a) > val(b) ? 1 : val(a) < val(b) ? -1 : b.p - a.p) * dir);
+  document.querySelectorAll("th[data-sort]").forEach(th => th.classList.toggle("on", th.dataset.sort === key));
 
-  const top = rows.reduce((m, r) => !m || r.p > m.p ? r : m, null);
-  $("kMax").textContent = top ? usd(top.p) : "–";
-  $("kMaxS").textContent = top ? `${top.s} ${strike(top.K)} ${top.k === "C" ? "call" : "put"} · ${expLabel(top.x)}` : " ";
+  if (F.view === "spike") {
+    const top = rows.reduce((m, r) => !m || r.v / Math.max(r.oi, 1) > m.v / Math.max(m.oi, 1) ? r : m, null);
+    $("kMaxL").textContent = "Biggest spike shown";
+    $("kMax").textContent = top ? ratioTxt(top) + " open int." : "–";
+    $("kMaxS").textContent = top ? `${top.s} ${strike(top.K)} ${top.k === "C" ? "call" : "put"} · ${expLabel(top.x)} · ${usd(top.p)}` : " ";
+  } else {
+    const top = rows.reduce((m, r) => !m || r.p > m.p ? r : m, null);
+    $("kMaxL").textContent = "Largest position shown";
+    $("kMax").textContent = top ? usd(top.p) : "–";
+    $("kMaxS").textContent = top ? `${top.s} ${strike(top.K)} ${top.k === "C" ? "call" : "put"} · ${expLabel(top.x)}` : " ";
+  }
   const tk = data.tickers.filter(t => F.etf || t.sec !== "ETF")[0];
   $("kTop").textContent = tk ? tk.s : "–";
   $("kTopS").textContent = tk ? `${usd(tk.cp + tk.pp)} · ${Math.round(tk.cp / (tk.cp + tk.pp) * 100)}% calls` : " ";
@@ -303,26 +356,48 @@ function render(){
     const fill = r.f === "ask" ? `<span class="tag ask">Near ask</span>` : r.f === "bid" ? `<span class="tag">Near bid</span>` : r.f === "mid" ? `<span class="tag">Mid</span>` : `<span class="muted">–</span>`;
     return `<tr>
       <td class="l tk"><a href="https://finance.yahoo.com/quote/${encodeURIComponent(r.s.replace(".", "-"))}/options" target="_blank" rel="noopener"><b>${esc(r.s)}</b><small>$${info.spot ?? "–"}${chg}</small></a></td>
-      <td class="l"><span class="ct ${r.k}">${r.k === "C" ? "CALL" : "PUT"}</span>${strike(r.K)} · ${expLabel(r.x)}</td>
+      <td class="l"><span class="ct ${r.k}">${r.k === "C" ? "CALL" : "PUT"}</span>${strike(r.K)} · ${expLabel(r.x)}${r.er ? `<span class="er" title="Earnings ${info.earn ? "on " + expLabel(info.earn) + " " : ""}before this expiry">ER</span>` : ""}</td>
       <td class="num">${r.dte}</td>
       <td class="num prem">${usd(r.p)}</td>
       <td class="num">${int(r.v)}</td>
       <td class="num">${int(r.oi)}</td>
-      <td class="num">${r.oi ? (ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)) + "×" : `<span class="tag hot">new</span>`}</td>
+      <td class="num">${r.oi ? ratioTxt(r) : `<span class="tag hot">new</span>`}</td>
+      <td class="num">${r.adv == null ? "–" : (r.adv * 100).toFixed(r.adv >= 0.01 ? 1 : 2) + "%"}</td>
+      <td class="num">${r.d30 == null ? `<span class="muted">–</span>` : r.d30 > 0 ? `<span class="${r.d30 >= 1000 || r.d30 >= r.v / 2 ? "burst" : ""}">+${int(r.d30)}</span>` : `<span class="muted">0</span>`}</td>
       <td class="num">$${r.l.toFixed(2)}</td>
       <td class="l">${fill}</td>
       <td class="num hide-sm">${r.iv ? Math.round(r.iv * 100) + "%" : "–"}</td>
       <td class="num ${r.otm < 0 ? "muted" : ""}">${r.otm < 0 ? Math.round(-r.otm * 100) + "% ITM" : Math.round(r.otm * 100) + "%"}</td>
       <td class="num hide-sm muted">${r.t}</td>
     </tr>`;
-  }).join("") : `<tr><td colspan="12" class="empty">Nothing matches these filters. Try a lower minimum or untick "Unusual only".</td></tr>`;
+  }).join("") : `<tr><td colspan="14" class="empty">Nothing matches these filters. Try a lower minimum or untick "Unusual only".</td></tr>`;
 
+  renderSpikes();
   const list = data.tickers.filter(t => F.etf || t.sec !== "ETF").slice(0, 18);
   const maxT = Math.max(1, ...list.map(t => t.cp + t.pp));
   $("bars").innerHTML = list.map(t => `<button type="button" class="bar${F.sym === t.s ? " sel" : ""}" data-s="${esc(t.s)}" title="${esc(t.n)}">
       <b>${esc(t.s)}</b>
       <span class="track" style="width:${Math.max(4, (t.cp + t.pp) / maxT * 100)}%"><i style="width:${t.cp / (t.cp + t.pp) * 100}%;background:var(--up)"></i><i style="flex:1;background:var(--down)"></i></span>
       <span class="v">${usd(t.cp + t.pp)}</span></button>`).join("");
+}
+
+function renderSpikes(){
+  const useRvol = data.baseDays >= 5;
+  const m = t => useRvol ? t.rvol : t.turn;
+  const list = data.tickers.filter(t => (F.etf || t.sec !== "ETF") && t.cv + t.pv >= 2000 && m(t) != null)
+    .sort((a, b) => m(b) - m(a)).slice(0, 15);
+  $("spkMode").textContent = useRvol ? `vs ${data.baseDays}-day average` : "vs open interest";
+  $("spkNote").innerHTML = useRvol
+    ? "Today's option volume ÷ the ticker's average daily option volume, adjusted for how far into the day we are. Click a ticker to filter."
+    : `Today's option volume ÷ total open interest on the scanned expiries. Switches to a 20-day relative-volume baseline once 5 days of history are saved (${data.baseDays || 0} so far). Click a ticker to filter.`;
+  $("spk").innerHTML = list.length ? list.map(t => {
+    const calls = t.cv / Math.max(t.cv + t.pv, 1);
+    const sub = [`${int(t.cv + t.pv)} contracts · ${Math.round(calls * 100)}% calls`];
+    if (t.burst) sub.push(`+${int(t.burst)} since last scan`);
+    if (t.earn) sub.push(`earnings ${expLabel(t.earn)}`);
+    return `<button type="button" class="spk${F.sym === t.s ? " sel" : ""}" data-s="${esc(t.s)}" title="${esc(t.n)}">
+      <b>${esc(t.s)}</b><span><small>${sub.join(" · ")}</small></span><span class="v">${m(t).toFixed(m(t) >= 10 ? 0 : 1)}×</span></button>`;
+  }).join("") : `<div class="note">No ticker stands out yet.</div>`;
 }
 
 (function(){ try{ const th = JSON.parse(localStorage.getItem("mv:theme")); if (th) document.documentElement.dataset.theme = th; }catch{} })(); // shared with Movers

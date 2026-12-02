@@ -1,5 +1,5 @@
 # Scans S&P 500 + major ETF option chains for large / unusual activity and
-# commits data/options_flow.json, which options.html reads. No secrets needed.
+# commits data/options_flow.json, which options.html reads. Pushes spike alerts to the NTFY_TOPIC secret.
 name: Update options flow
 
 on:
@@ -28,13 +28,33 @@ jobs:
 
       - run: pip install --quiet yfinance
 
-      - name: Scan option chains
+      - name: Restore last scan
+        uses: actions/cache/restore@v4
+        with:
+          path: .options_state.json
+          key: options-state-${{ github.run_id }}
+          restore-keys: options-state-
+
+      - name: Scan option chains and send spike alerts
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          OPT_ALERT_MIN_PREMIUM: ${{ vars.OPT_ALERT_MIN_PREMIUM }}
+          OPT_ALERT_MIN_RATIO: ${{ vars.OPT_ALERT_MIN_RATIO }}
+          OPT_ALERT_BURST: ${{ vars.OPT_ALERT_BURST }}
+          OPT_ALERT_RVOL: ${{ vars.OPT_ALERT_RVOL }}
         run: python scripts/options_flow.py
+
+      - name: Save last scan
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .options_state.json
+          key: options-state-${{ github.run_id }}
 
       - name: Commit if changed
         run: |
-          git add data/options_flow.json
-          if git diff --cached --quiet -- data/options_flow.json; then
+          git add data/options_flow.json data/options_history.json
+          if git diff --cached --quiet -- data/options_flow.json data/options_history.json; then
             echo "No changes."
             exit 0
           fi
