@@ -129,7 +129,7 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
   <header class="hero">
     <div>
       <h1>Whale Watch</h1>
-      <p>Large bets on Polymarket as they hit the tape, refreshed every 15 seconds. Kalshi whales arrive through the 24/7 alert job below.</p>
+      <p>Large bets on Polymarket and Kalshi as they hit the tape, refreshed every 15 seconds, with phone alerts around the clock.</p>
     </div>
     <div class="spacer"></div>
     <span class="pill" id="status" role="status"><span class="dot"></span><span id="statusText">Connecting…</span></span>
@@ -143,11 +143,14 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
         <option value="50000">$50k</option><option value="100000">$100k</option><option value="250000">$250k</option>
       </select>
     </label>
+    <label>Venue
+      <select id="venue"><option value="">Polymarket + Kalshi</option><option value="Polymarket">Polymarket</option><option value="Kalshi">Kalshi</option></select>
+    </label>
     <label>Side
       <select id="side"><option value="">Buys &amp; sells</option><option value="BUY">Buys only</option><option value="SELL">Sells only</option></select>
     </label>
     <label><input type="checkbox" id="hideSports" checked> Hide sports &amp; esports</label>
-    <label><input type="checkbox" id="hideCrypto" checked> Hide short-term crypto</label>
+    <label><input type="checkbox" id="hideCrypto" checked> Hide 15-minute &amp; up/down markets</label>
     <label><input type="checkbox" id="hideSure" checked> Hide near-certain (≥97¢ or ≤3¢)</label>
   </section>
 
@@ -161,7 +164,7 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
 
   <div class="grid">
     <section class="panel" id="feed" aria-labelledby="feedH">
-      <h2 id="feedH">Live whale feed <span class="src">Polymarket Data API · taker trades</span></h2>
+      <h2 id="feedH">Live whale feed <span class="src">Polymarket Data API · Kalshi via relay</span></h2>
       <div class="tablewrap">
         <table>
           <thead><tr><th>When</th><th>Market</th><th>Bet</th><th class="r">Price</th><th class="r">Size</th><th class="hide-sm">Trader</th></tr></thead>
@@ -225,7 +228,7 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
       <section class="panel" aria-labelledby="kH">
         <h2 id="kH">Kalshi &amp; other trackers</h2>
         <div class="body links">
-          <p style="margin-top:0" class="muted">Kalshi doesn't let web pages read its trade feed directly, so Kalshi whales show up in your alert history above, through the 24/7 job.</p>
+          <p style="margin-top:0" class="muted">Kalshi doesn't let web pages read its trade feed directly, so its trades come through a small Cloudflare relay that only passes along public data. Kalshi traders are anonymous, and 15-minute crypto markets and parlays are left out.</p>
           <a href="https://kalshi.com/markets" target="_blank" rel="noopener">Kalshi markets ↗</a>
           <a href="https://polymarket.com/" target="_blank" rel="noopener">Polymarket ↗</a>
           <a href="https://polywhaler.com/" target="_blank" rel="noopener">Polywhaler ↗</a>
@@ -235,7 +238,7 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
     </div>
   </div>
 
-  <footer>Data: Polymarket public Data and Gamma APIs; Kalshi public market data (alert job). Trade sizes are shares × price in USDC. Not investment advice.</footer>
+  <footer>Data: Polymarket public Data and Gamma APIs; Kalshi public market data (via relay and alert job). Trade sizes are shares × price in USDC. Not investment advice.</footer>
 </main>
 
 <script>
@@ -243,7 +246,8 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
   "use strict";
   const API = "https://data-api.polymarket.com/v2/trades";
   const GAMMA = "https://gamma-api.polymarket.com/events?slug=";
-  const POLL_MS = 15000, KEEP = 600;
+  const KALSHI_RELAY = "https://kalshi-relay.bennett-lee97.workers.dev";   // Cloudflare Worker URL, e.g. https://kalshi-relay.<you>.workers.dev
+  const POLL_MS = 15000, KEEP = 900;
   const $ = id => document.getElementById(id);
 
   // ---------- settings (per-viewer, browser only)
@@ -251,7 +255,7 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
     get(k, d) { try { const v = localStorage.getItem("whales:" + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
     set(k, v) { try { localStorage.setItem("whales:" + k, JSON.stringify(v)); } catch {} },
   };
-  const S = Object.assign({ minSize: 10000, side: "", hideSports: true, hideCrypto: true, hideSure: true,
+  const S = Object.assign({ minSize: 10000, venue: "", side: "", hideSports: true, hideCrypto: true, hideSure: true,
     alertMin: 50000, browserNotify: false, pagePush: false, topic: "" }, store.get("settings", {}));
   const save = () => store.set("settings", S);
 
@@ -263,24 +267,24 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
   const alerted = new Set();
   const fresh = new Set();
 
-  const key = t => [t.transaction_hash, t.token_id, t.side, t.size, t.proxy_wallet].join("|");
-  const usd = t => Number(t.size) * Number(t.price);
+  const key = t => t.key || [t.transaction_hash, t.token_id, t.side, t.size, t.proxy_wallet].join("|");
+  const usd = t => t.usd ?? Number(t.size) * Number(t.price);
   const fmt$ = v => v >= 1e6 ? "$" + (v / 1e6).toFixed(2) + "M" : v >= 1e3 ? "$" + (v / 1e3).toFixed(v >= 1e5 ? 0 : 1) + "k" : "$" + Math.round(v);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const ago = ts => { const s = Math.max(0, Date.now() / 1000 - ts); return s < 60 ? Math.floor(s) + "s ago" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; };
   const etTime = ts => new Date(ts * 1000).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", second: "2-digit" }) + " ET";
-  const marketUrl = t => "https://polymarket.com/event/" + encodeURIComponent(t.event_slug || t.slug || "");
+  const marketUrl = t => t.url || "https://polymarket.com/event/" + encodeURIComponent(t.event_slug || t.slug || "");
   const walletUrl = w => "https://polymarket.com/profile/" + encodeURIComponent(w);
   const traderName = t => t.name && !/^0x[0-9a-f]{40}/i.test(t.name) ? t.name : t.pseudonym || (t.proxy_wallet || "").slice(0, 8) + "…";
 
   const SPORTS_TAGS = new Set(["sports", "esports", "games"]);
   const SPORTS_RX = /\bvs\.?\s|map \d|game \d|\bo\/u\b|spread:|\(bo\d\)|set \d winner|total (goals|points|kills|maps)/i;
-  const CRYPTO_RX = /up or down|\b(btc|eth|sol|xrp|bitcoin|ethereum|solana)\b.*\b(\d{1,2}(:\d\d)?\s?(am|pm)|above|below|price)/i;
-  const isSports = t => { const tg = tags.get(t.event_slug); return tg ? tg.some(x => SPORTS_TAGS.has(x)) : SPORTS_RX.test(t.title || ""); };
+  const CRYPTO_RX = /up or down|\b15 ?min\b|\b(btc|eth|sol|xrp|bitcoin|ethereum|solana)\b.*\b(\d{1,2}(:\d\d)?\s?(am|pm)|above|below|price)/i;
+  const isSports = t => { if (t.venue === "Kalshi") return t.category === "Sports"; const tg = tags.get(t.event_slug); return tg ? tg.some(x => SPORTS_TAGS.has(x)) : SPORTS_RX.test(t.title || ""); };
   const isCrypto = t => CRYPTO_RX.test(t.title || "");
   const isSure = t => Number(t.price) >= 0.97 || Number(t.price) <= 0.03;
 
-  const pass = t => usd(t) >= S.minSize && (!S.side || t.side === S.side) &&
+  const pass = t => usd(t) >= S.minSize && (!S.venue || t.venue === S.venue) && (!S.side || t.side === S.side) &&
     !(S.hideSports && isSports(t)) && !(S.hideCrypto && isCrypto(t)) && !(S.hideSure && isSure(t));
 
   // ---------- data
@@ -291,6 +295,19 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
     if (!r.ok) throw new Error("HTTP " + r.status);
     const d = await r.json();
     return d.data || [];
+  }
+
+  async function fetchKalshi() {
+    if (!KALSHI_RELAY) return [];
+    const r = await fetch(`${KALSHI_RELAY}/trades?min_usd=${Math.min(S.minSize, 5000)}`, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    return (d.data || []).map(o => ({
+      venue: "Kalshi", key: "k:" + o.key, title: o.event || o.ticker, pick: o.pick || "",
+      outcome: o.side === "yes" ? "Yes" : "No", side: "BUY", price: o.price, size: o.contracts, usd: o.usd,
+      timestamp: o.ts, slug: o.ticker, category: o.category, block: o.block,
+      url: "https://kalshi.com/markets/" + encodeURIComponent((o.series || o.ticker.split("-")[0]).toLowerCase()),
+    }));
   }
 
   async function lookupTags() {
@@ -314,20 +331,27 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
   async function tick() {
     if (paused) return;
     try {
-      const rows = await fetchTrades();
-      let added = 0;
-      for (const t of rows) {
+      const [pm, ks] = await Promise.allSettled([fetchTrades(), fetchKalshi()]);
+      if (pm.status === "rejected" && (ks.status === "rejected" || !KALSHI_RELAY)) throw pm.reason;
+      for (const t of pm.status === "fulfilled" ? pm.value : []) {
+        t.venue = "Polymarket";
         const k = key(t);
         if (trades.has(k)) continue;
-        trades.set(k, t); added++;
+        trades.set(k, t);
         if (!firstLoad) fresh.add(k);
       }
+      for (const t of ks.status === "fulfilled" ? ks.value : []) {
+        if (!trades.has(t.key) && !firstLoad) fresh.add(t.key);
+        trades.set(t.key, t);   // a Kalshi order can grow as more fills land
+      }
+      var feeds = (pm.status === "fulfilled" ? "Polymarket ✓" : "Polymarket ✕") +
+        (KALSHI_RELAY ? (ks.status === "fulfilled" ? " · Kalshi ✓" : " · Kalshi ✕") : "");
       // trim oldest
       if (trades.size > KEEP) {
         [...trades.entries()].sort((a, b) => a[1].timestamp - b[1].timestamp).slice(0, trades.size - KEEP).forEach(([k]) => trades.delete(k));
       }
       lastOk = Date.now();
-      setStatus("live", `Live · updated ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}`);
+      setStatus("live", `${feeds} · ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}`);
       render();
       if (await lookupTags()) render();
       if (firstLoad) { for (const k of trades.keys()) alerted.add(k); firstLoad = false; }
@@ -355,11 +379,11 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
         const tier = v >= 250000 ? "250k+" : v >= 100000 ? "100k+" : "";
         return `<tr class="${fresh.has(k) ? "fresh" : ""}">
           <td class="t" title="${esc(etTime(t.timestamp))}">${ago(t.timestamp)}</td>
-          <td class="m"><a href="${esc(marketUrl(t))}" target="_blank" rel="noopener">${esc(t.title)}</a></td>
+          <td class="m"><a href="${esc(marketUrl(t))}" target="_blank" rel="noopener">${esc(t.title)}</a><small>${t.venue === "Kalshi" ? "Kalshi" + (t.pick ? " · " + esc(t.pick) : "") : "Polymarket"}</small></td>
           <td><span class="bet ${buy ? "buy" : "sell"}">${buy ? "Buy" : "Sell"} ${esc(t.outcome)}</span></td>
           <td class="r num">${Math.round(Number(t.price) * 100)}¢</td>
           <td class="r num"><span class="size">${fmt$(v)}</span>${tier ? `<span class="tier">${tier}</span>` : ""}</td>
-          <td class="who hide-sm"><a href="${esc(walletUrl(t.proxy_wallet))}" target="_blank" rel="noopener">${esc(traderName(t))}</a></td>
+          <td class="who hide-sm">${t.venue === "Kalshi" ? `<span class="muted">Anonymous${t.block ? " · block" : ""}</span>` : `<a href="${esc(walletUrl(t.proxy_wallet))}" target="_blank" rel="noopener">${esc(traderName(t))}</a>`}</td>
         </tr>`;
       }).join("");
     }
@@ -380,7 +404,7 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
     // by market
     const byM = new Map();
     for (const t of list) {
-      const m = byM.get(t.slug) || { title: t.title, url: marketUrl(t), b: 0, s: 0, n: 0 };
+      const m = byM.get(t.slug) || { title: t.title + (t.pick ? ": " + t.pick : ""), url: marketUrl(t), b: 0, s: 0, n: 0 };
       t.side === "BUY" ? (m.b += usd(t)) : (m.s += usd(t)); m.n++;
       byM.set(t.slug, m);
     }
@@ -396,6 +420,7 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
     // repeat wallets
     const byW = new Map();
     for (const t of list) {
+      if (t.venue === "Kalshi") continue;   // Kalshi doesn't publish who traded
       const w = byW.get(t.proxy_wallet) || { name: traderName(t), wallet: t.proxy_wallet, v: 0, n: 0, mk: new Set() };
       w.v += usd(t); w.n++; w.mk.add(t.title); byW.set(t.proxy_wallet, w);
     }
@@ -427,11 +452,11 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
     for (const [k] of trades) alerted.add(k);
     for (const [, t] of hits.slice(0, 5)) {
       const title = `${fmt$(usd(t))} ${t.side === "BUY" ? "buy" : "sell"}: ${t.outcome} @ ${Math.round(Number(t.price) * 100)}¢`;
-      const body = `${t.title} · ${traderName(t)}`;
+      const body = t.venue === "Kalshi" ? `${t.title}${t.pick ? " · " + t.pick : ""}` : `${t.title} · ${traderName(t)}`;
       if (S.browserNotify && "Notification" in window && Notification.permission === "granted") {
         try { const n = new Notification("🐋 " + title, { body, tag: key(t) }); n.onclick = () => window.open(marketUrl(t), "_blank"); } catch {}
       }
-      if (S.pagePush) ntfy("Polymarket whale: " + title, body, marketUrl(t));
+      if (S.pagePush) ntfy(`${t.venue} whale: ` + title, body, marketUrl(t));
     }
   }
 
@@ -452,7 +477,7 @@ footer{color:var(--muted);font-size:12px;margin-top:8px}
   function bind() {
     const sel = (id, k, num) => { $(id).value = String(S[k]); $(id).addEventListener("change", e => { S[k] = num ? Number(e.target.value) : e.target.value; save(); render(); if (id === "minSize") tick(); }); };
     const chk = (id, k) => { $(id).checked = !!S[k]; $(id).addEventListener("change", e => { S[k] = e.target.checked; save(); render(); }); };
-    sel("minSize", "minSize", true); sel("side", "side", false); sel("alertMin", "alertMin", true);
+    sel("minSize", "minSize", true); sel("venue", "venue", false); sel("side", "side", false); sel("alertMin", "alertMin", true);
     chk("hideSports", "hideSports"); chk("hideCrypto", "hideCrypto"); chk("hideSure", "hideSure"); chk("pagePush", "pagePush");
     $("browserNotify").checked = S.browserNotify && "Notification" in window && Notification.permission === "granted";
     $("browserNotify").addEventListener("change", async e => {
