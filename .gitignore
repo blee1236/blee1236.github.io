@@ -4,3 +4,8 @@ __pycache__/
 .whale_state.json
 .congress_raw.json
 .options_state.json
+
+# LSEG screener pulls: licensed data, local only
+data/*.local.json
+data/*.tmp
+lseg-data.config.json

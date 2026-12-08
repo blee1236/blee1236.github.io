@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Screener — Bennett Lee</title>
+<meta name="description" content="Screen stocks on valuation, quality, momentum and analyst views. Bring your own data.">
+<style>
+:root{
+  --bg:#F7FAFC; --surface:#ffffff; --surface2:#f0f3f7; --ink:#0C2340; --muted:#5e6b7a; --line:#e1e6ec;
+  --accent:#1D4F91; --up:#0f8a4f; --down:#cc2f3a; --flat:#8a929c;
+  --up-soft:rgba(15,138,79,.12); --down-soft:rgba(204,47,58,.11); --acc-soft:rgba(29,79,145,.1);
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e1116; --surface:#151a21; --surface2:#1b212a; --ink:#e6e9ee; --muted:#8d96a3; --line:#252c36;
+  --accent:#7aa7ff; --up:#35c27e; --down:#ff5c66; --flat:#7c8591;
+  --up-soft:rgba(53,194,126,.16); --down-soft:rgba(255,92,102,.15); --acc-soft:rgba(122,167,255,.14);
+}}
+:root[data-theme="dark"]{
+  --bg:#0e1116; --surface:#151a21; --surface2:#1b212a; --ink:#e6e9ee; --muted:#8d96a3; --line:#252c36;
+  --accent:#7aa7ff; --up:#35c27e; --down:#ff5c66; --flat:#7c8591;
+  --up-soft:rgba(53,194,126,.16); --down-soft:rgba(255,92,102,.15); --acc-soft:rgba(122,167,255,.14);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+a{color:var(--accent)}
+button,input,select{font:inherit;color:var(--ink)}
+.num{font-variant-numeric:tabular-nums}
+.up{color:var(--up)} .down{color:var(--down)} .muted{color:var(--muted)}
+.wrap{max-width:1440px;margin:0 auto;padding:18px 16px 48px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-bottom:14px}
+header h1{font-size:20px;margin:0;letter-spacing:-.01em}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;background:var(--surface2);color:var(--muted);max-width:100%}
+.pill span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--flat);flex:none}
+.pill.live .dot{background:var(--up);box-shadow:0 0 0 3px var(--up-soft)}
+.pill.demo .dot{background:#d79b00}
+.spacer{flex:1}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:default}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:start}
+.layout > *{min-width:0}
+aside.card{padding:12px;position:sticky;top:64px;max-height:calc(100vh - 80px);overflow:auto}
+aside h2{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 6px}
+aside h2:first-child{margin-top:0}
+.row{display:flex;gap:6px;align-items:center}
+.row > *{min-width:0}
+input[type=search],input[type=text],select{background:var(--surface2);border:1px solid var(--line);border-radius:8px;padding:6px 9px;width:100%}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.rng{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px;gap:5px;align-items:center;padding:3px 0}
+.rng label{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rng label small{display:block;font-size:10.5px;color:var(--muted)}
+.rng input{background:var(--surface2);border:1px solid var(--line);border-radius:6px;padding:4px 6px;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+.rng.on label{color:var(--accent);font-weight:600}
+.rng-head{display:grid;grid-template-columns:minmax(0,1fr) 62px 62px;gap:5px;font-size:10.5px;color:var(--muted);text-align:center}
+details.dd{border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:var(--surface2)}
+details.dd summary{cursor:pointer;padding:6px 9px;font-size:13px;display:flex;justify-content:space-between;gap:8px;list-style:none}
+details.dd summary::-webkit-details-marker{display:none}
+details.dd summary::after{content:"▾";color:var(--muted)}
+details.dd[open] summary::after{content:"▴"}
+details.dd summary b{font-weight:600}
+details.dd summary .muted{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.dd.on summary b{color:var(--accent)}
+.checks{max-height:220px;overflow:auto;padding:2px 9px 8px;border-top:1px solid var(--line)}
+.checks label{display:flex;gap:7px;align-items:center;font-size:12.5px;padding:2px 0;cursor:pointer}
+.checks label span.c{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.checks .tools{display:flex;gap:8px;padding:6px 0 2px}
+.checks .tools button{background:none;border:0;padding:0;color:var(--accent);cursor:pointer;font-size:12px}
+.results{padding:0;overflow:hidden}
+.rhead{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line)}
+.rhead .count{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;background:var(--acc-soft);color:var(--accent);border-radius:999px;padding:2px 4px 2px 9px;border:0;cursor:pointer}
+.chip::after{content:"×";font-weight:700;padding:0 4px}
+.tablewrap{overflow:auto;max-height:calc(100vh - 170px)}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:720px}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th{position:sticky;top:0;background:var(--surface);z-index:2;font-size:12px;font-weight:600;color:var(--muted)}
+th button{all:unset;cursor:pointer;display:inline-flex;gap:4px;align-items:center}
+th button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+th.on{color:var(--accent)}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface);z-index:1}
+th:first-child{z-index:3}
+th.t,td.t{text-align:left}
+td.t{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+tbody tr:hover td{background:var(--surface2)}
+td.nm{color:var(--muted)}
+.tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--surface2);color:var(--muted);margin-right:2px}
+.tk b{font-size:13.5px}
+.tk small{display:block;color:var(--muted);font-size:11px;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+td.empty{text-align:center;color:var(--muted);padding:28px}
+.cols{position:relative}
+.cols .checks{position:absolute;right:0;top:calc(100% + 4px);z-index:20;background:var(--surface);border:1px solid var(--line);border-radius:8px;min-width:210px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding-top:6px}
+.empty-state{padding:28px;text-align:center;max-width:760px;margin:30px auto}
+.empty-state h2{margin:0 0 8px;font-size:20px}
+.empty-state p{color:var(--muted);margin:0 auto 12px;max-width:620px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:26px;margin:16px 0;transition:border-color .15s,background .15s}
+.drop.over{border-color:var(--accent);background:var(--acc-soft)}
+.how{text-align:left;background:var(--surface2);border-radius:8px;padding:12px 14px;font-size:13px;margin-top:14px}
+.how ol{margin:6px 0 0;padding-left:20px}
+.how li{margin:3px 0}
+code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface2);border:1px solid var(--line);border-radius:4px;padding:1px 4px}
+.how code{background:var(--surface)}
+.note{color:var(--muted);font-size:12px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
+.toast.show{opacity:1}
+.site-nav{position:sticky;top:0;z-index:15;background:#0C2340;border-bottom:3px solid #B9D9EB}
+.site-nav .in{max-width:1440px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap}
+.site-nav .brand{color:#fff;font-weight:700;text-decoration:none;font-size:15px}
+.site-nav .brand span{color:#B9D9EB}
+.site-nav ul{display:flex;gap:16px;list-style:none;margin:0;padding:0;flex-wrap:wrap}
+.site-nav a{color:#DCE9F3;text-decoration:none;font-size:14px;font-weight:500;padding-bottom:2px;border-bottom:2px solid transparent}
+.site-nav a:hover,.site-nav a.active{color:#fff;border-bottom-color:#B9D9EB}
+.site-nav a.cta{background:#B9D9EB;color:#0C2340;font-weight:700;padding:3px 12px;border-radius:999px;border:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr}
+  aside.card{position:static;max-height:none}
+  .tablewrap{max-height:70vh}
+}
+@media (max-width:640px){
+  header h1{font-size:18px}
+  header .pill{order:5;flex-basis:100%;min-width:0}
+}
+</style>
+</head>
+<body>
+<nav class="site-nav" aria-label="Main"><div class="in">
+  <a class="brand" href="index.html">Bennett <span>Lee</span></a>
+  <ul>
+    <li><a href="index.html#education">Education</a></li>
+    <li><a href="index.html#experience">Experience</a></li>
+    <li><a href="index.html#additional">Additional</a></li>
+    <li><a href="research.html">Research</a></li>
+    <li><a href="dashboard.html">Dashboard</a></li>
+    <li><a class="active" href="screener.html" aria-current="page">Screener</a></li>
+    <li><a href="movers.html">Movers</a></li>
+    <li><a href="options.html">Options</a></li>
+    <li><a href="index.html#contact">Contact</a></li>
+    <li><a class="cta" href="Lee_Bennett_Resume_2026.pdf" target="_blank" rel="noopener">Resume ↓</a></li>
+  </ul>
+</div></nav>
+
+<main class="wrap">
+  <header>
+    <h1>Stock screener</h1>
+    <span class="pill" id="status" role="status"><span class="dot"></span><span id="statusText">Looking for data…</span></span>
+    <span class="spacer"></span>
+    <button class="btn" id="loadBtn" type="button">Load file…</button>
+    <button class="btn" id="exportBtn" type="button" disabled>Export CSV</button>
+    <button class="btn" id="clearBtn" type="button" hidden title="Forget the dataset saved in this browser">Clear data</button>
+    <button class="btn" id="theme" type="button" title="Toggle theme" aria-label="Toggle theme">◐</button>
+    <input type="file" id="file" accept=".csv,.json,text/csv,application/json" hidden>
+  </header>
+
+  <section class="card empty-state" id="empty" hidden>
+    <h2>Bring your own data</h2>
+    <p>This screener has no data of its own. Market data from FactSet and LSEG is licensed to you, so it never gets published here. It loads from your machine and stays in your browser.</p>
+    <div class="drop" id="drop">
+      <p><b>Drop a CSV or JSON file here</b></p>
+      <p class="note">An Excel export from Workspace or FactSet works: one row per stock, a ticker column, one column per metric.</p>
+      <button class="btn primary" type="button" id="pickBtn">Choose file…</button>
+    </div>
+    <div class="how">
+      <b>Live from LSEG Workspace (on your Mac)</b>
+      <ol>
+        <li>Open Workspace and sign in.</li>
+        <li>Run <code>~/.venvs/lseg/bin/python scripts/lseg_screener.py --serve</code> from the site folder.</li>
+        <li>The script pulls the S&amp;P 500 (or any chain or <code>SCREEN()</code> you pass with <code>-u</code>) and opens this page on localhost with the data loaded.</li>
+      </ol>
+      <p class="note" style="margin:8px 0 0">Setup notes are at the top of <code>scripts/lseg_screener.py</code>. Run <code>--demo</code> to try the page with fake data.</p>
+    </div>
+  </section>
+
+  <div class="layout" id="app" hidden>
+    <aside class="card" aria-label="Filters">
+      <h2>Screen</h2>
+      <div class="row" style="margin-bottom:6px">
+        <select id="screenSel" aria-label="Saved screens"></select>
+      </div>
+      <div class="row">
+        <button class="btn sm" type="button" id="saveScreen">Save as…</button>
+        <button class="btn sm" type="button" id="delScreen" disabled>Delete</button>
+        <span class="spacer"></span>
+        <button class="btn sm" type="button" id="resetBtn">Reset</button>
+      </div>
+
+      <h2><label for="q">Search</label></h2>
+      <input type="search" id="q" placeholder="Ticker or name" autocomplete="off">
+
+      <div id="catFilters"></div>
+      <h2>Ranges</h2>
+      <div class="rng-head"><span></span><span>Min</span><span>Max</span></div>
+      <div id="numFilters"></div>
+      <p class="note" style="margin:10px 0 0">Multiples at or below zero (e.g. negative P/E) count as n/m and drop out once that multiple is filtered.</p>
+    </aside>
+
+    <section class="card results" aria-label="Results">
+      <div class="rhead">
+        <span class="count num" id="count" aria-live="polite"></span>
+        <div class="chips" id="chips"></div>
+        <span class="spacer"></span>
+        <div class="cols">
+          <button class="btn sm" type="button" id="colsBtn" aria-expanded="false" aria-controls="colsPanel">Columns</button>
+          <div class="checks" id="colsPanel" hidden></div>
+        </div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr id="thead"></tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <p class="note" id="foot" style="margin-top:12px"></p>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){ try{ const th = JSON.parse(localStorage.getItem("mv:theme")); if (th) document.documentElement.dataset.theme = th; }catch{} })();
+
+const $ = id => document.getElementById(id);
+const LOCAL_URL = "data/screener.local.json";   // written by scripts/lseg_screener.py, gitignored
+const K = { data:"scr:data", screens:"scr:screens", hidden:"scr:hidden", last:"scr:last" };
+const DEFAULT_HIDDEN = ["name","industry","country","ev","pb","ret_1m","beta","days_cover"];
+
+// Starter screens. Each has a market-cap floor ($B): across the whole US market, micro-caps with
+// near-zero float or market cap produce meaningless extremes (e.g. 275% short interest).
+const PRESETS = {
+  "Cheap dividend payers": { ranges:{ fwd_pe:[null,15], div_yld:[2.5,null], mktcap:[5,null] }, sort:{key:"div_yld",dir:-1} },
+  "Quality growth":        { ranges:{ roe:[15,null], rev_growth:[8,null], mktcap:[10,null] }, sort:{key:"rev_growth",dir:-1} },
+  "Momentum":              { ranges:{ ret_1y:[20,null], ret_1m:[0,null], mktcap:[1,null] }, sort:{key:"ret_1y",dir:-1} },
+  "Street favorites":      { ranges:{ upside:[20,null], rec:[null,2.2], mktcap:[1,null] }, sort:{key:"upside",dir:-1} },
+  "Beaten down, cheap":    { ranges:{ ret_1y:[null,-15], ev_ebitda:[null,10], mktcap:[1,null] }, sort:{key:"ret_1y",dir:1} },
+  "FCF machines":          { ranges:{ fcf_yld:[6,null], mktcap:[2,null] }, sort:{key:"fcf_yld",dir:-1} },
+  "Heavily shorted":       { ranges:{ short_pct:[10,null], mktcap:[0.3,null] }, sort:{key:"short_pct",dir:-1} },
+  "Squeeze setup":         { ranges:{ short_pct:[15,null], ret_1m:[5,null], mktcap:[0.3,null] }, sort:{key:"short_pct",dir:-1} },
+  "Shorted but cash-rich": { ranges:{ short_pct:[8,null], fcf_yld:[5,null], mktcap:[0.3,null] }, sort:{key:"fcf_yld",dir:-1} },
+};
+
+let D = null;          // { columns:[{key,label,fmt}], rows:[...], source, generated, universe }
+let S = blankState();  // current screen
+let hidden = new Set(load(K.hidden) || DEFAULT_HIDDEN);
+let view = [];
+
+function blankState(){ return { q:"", cats:{}, ranges:{}, sort:{key:"mktcap",dir:-1} }; }
+function load(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } }
+function save(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); return true; }catch{ return false; } }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.classList.add("show"); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.remove("show"),2200); }
+
+/* ---------- formatting ---------- */
+const nf = (d) => new Intl.NumberFormat("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const F0=nf(0), F1=nf(1), F2=nf(2);
+const isNum = c => !["text","cat","tags"].includes(c.fmt);
+const isGroup = c => c.fmt==="cat" || c.fmt==="tags";
+const asList = v => v==null ? [] : Array.isArray(v) ? v : [v];
+function val(row, c){ const v=row[c.key]; return (c.fmt==="x" && typeof v==="number" && v<=0) ? null : v; }
+function fmt(c, v){
+  if (v==null || v==="") return '<span class="muted">–</span>';
+  if (!isNum(c)) return esc(v);
+  if (typeof v!=="number") return esc(v);
+  switch(c.fmt){
+    case "usd": return "$"+F2.format(v);
+    case "bn":  return "$"+(Math.abs(v)>=100?F0:F1).format(v)+"B";
+    case "pct": return `<span class="${v>0?"up":v<0?"down":""}">${v>0?"+":""}${F1.format(v)}%</span>`;
+    case "x":   return v<=0 ? '<span class="muted">n/m</span>' : F1.format(v)+"x";
+    default:    return Math.abs(v)>=1000 ? F0.format(v) : F2.format(v);
+  }
+}
+// pct columns that are levels, not changes, shouldn't be red/green
+const LEVEL_PCT = /yield|yld|roe|roa|roic|margin|short/i;
+function fmtCell(c, v){
+  if (c.fmt==="pct" && typeof v==="number" && LEVEL_PCT.test(c.key+" "+c.label)) return F1.format(v)+"%";
+  return fmt(c, v);
+}
+function unit(c){ return {usd:"$",bn:"$B",pct:"%",x:"x"}[c.fmt] || ""; }
+
+/* ---------- data loading ---------- */
+function setData(d, origin){
+  if (!d || !Array.isArray(d.rows) || !d.rows.length) throw new Error("No rows found in that file.");
+  D = d;
+  D.columns = D.columns.filter(c => c.key && c.label);
+  if (!D.columns.some(c => c.key==="ticker")) D.columns.unshift({key:"ticker",label:"Ticker",fmt:"text"});
+  const hasName = D.columns.some(c=>c.key==="name");
+  // categories with too many values work better as plain text
+  for (const c of D.columns) if (c.fmt==="cat"){
+    const n = new Set(D.rows.map(r=>r[c.key]).filter(v=>v!=null)).size;
+    if (n>80) c.fmt="text";
+  }
+  D.hasName = hasName;
+  if (!D.columns.some(c=>c.key===S.sort.key)) S.sort = {key:"ticker",dir:1};
+  const st = $("status"); st.className = "pill " + (origin==="demo" ? "demo" : "live");
+  const when = D.generated ? new Date(D.generated) : null;
+  const ago = when && !isNaN(when) ? " · as of " + when.toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) : "";
+  $("statusText").textContent = `${D.source || "Your file"}${D.universe ? " · "+D.universe : ""}${ago}`;
+  $("statusText").title = $("statusText").textContent;
+  $("empty").hidden = true; $("app").hidden = false;
+  $("exportBtn").disabled = false;
+  $("clearBtn").hidden = origin === "local" || origin === "demo";
+  $("foot").textContent = origin==="demo" ? "Demo data: made-up companies and numbers, for trying the page only."
+    : origin==="local"
+    ? `Loaded ${D.rows.length} rows from ${LOCAL_URL} on this machine. Re-run the script to refresh.`
+    : `${D.rows.length} rows, saved in this browser only. Nothing is uploaded.`;
+  if (D.dropped_fields && D.dropped_fields.length) $("foot").textContent += ` Fields that didn't resolve: ${D.dropped_fields.join(", ")}.`;
+  buildFilters(); applyScreen(load(K.last) || S, true);
+}
+
+function showEmpty(){
+  $("empty").hidden = false; $("app").hidden = true; $("exportBtn").disabled = true; $("clearBtn").hidden = true;
+  $("status").className = "pill"; $("statusText").textContent = "No data loaded"; $("foot").textContent = "";
+}
+
+async function init(){
+  try{
+    const r = await fetch(LOCAL_URL, {cache:"no-store"});
+    if (r.ok){ const d = await r.json(); setData(d, d.universe==="demo" ? "demo" : "local"); return; }
+  }catch{}
+  const cached = load(K.data);
+  if (cached){ try{ setData(cached, "cache"); return; }catch{} }
+  showEmpty();
+}
+
+function readFile(file){
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try{
+      const text = String(rd.result);
+      const d = /\.json$/i.test(file.name) || /^\s*[\[{]/.test(text) ? fromJSON(JSON.parse(text)) : fromRows(parseCSV(text));
+      d.source = d.source || file.name;
+      setData(d, "file");
+      if (!save(K.data, d)) toast("Loaded, but too big to keep in this browser after reload");
+      else toast(`Loaded ${d.rows.length} rows`);
+    }catch(e){ toast(e.message || "Couldn't read that file"); }
+  };
+  rd.readAsText(file);
+}
+
+function fromJSON(j){
+  if (Array.isArray(j)) return fromRows([Object.keys(j[0]||{}), ...j.map(o=>Object.values(o))]);
+  if (j && Array.isArray(j.rows) && Array.isArray(j.columns)) return j;
+  throw new Error("Unrecognized JSON. Use the screener script's output or an array of objects.");
+}
+
+function parseCSV(t){
+  const rows=[]; let row=[], f="", q=false;
+  t = t.replace(/^\uFEFF/,"");
+  const first = t.slice(0, t.search(/\r?\n|$/));
+  const sep = (first.match(/\t/g)||[]).length > (first.match(/,/g)||[]).length ? "\t" : ",";
+  for (let i=0;i<t.length;i++){
+    const c=t[i];
+    if (q){ if (c==='"'){ if (t[i+1]==='"'){ f+='"'; i++; } else q=false; } else f+=c; }
+    else if (c==='"') q=true;
+    else if (c===sep){ row.push(f); f=""; }
+    else if (c==="\n"||c==="\r"){ if (c==="\r"&&t[i+1]==="\n") i++; row.push(f); rows.push(row); row=[]; f=""; }
+    else f+=c;
+  }
+  if (f||row.length){ row.push(f); rows.push(row); }
+  return rows.filter(r => r.some(x => String(x).trim()!==""));
+}
+
+function toNum(s){
+  if (typeof s==="number") return isFinite(s)?s:null;
+  if (s==null) return null;
+  let x = String(s).trim();
+  if (!x || /^(n\/?a|nan|null|none|-+|—|nm|n\/m|#n\/a.*)$/i.test(x)) return null;
+  const neg = /^\(.*\)$/.test(x);
+  x = x.replace(/[()$€£,%x\s]/gi,"");
+  let m = 1;
+  const suf = x.match(/([kmbt])$/i);
+  if (suf){ m = {k:1e3,m:1e6,b:1e9,t:1e12}[suf[1].toLowerCase()]; x = x.slice(0,-1); }
+  if (!/^[-+]?\d*\.?\d+(e[-+]?\d+)?$/i.test(x)) return NaN;
+  const v = parseFloat(x)*m; return neg ? -v : v;
+}
+
+function fromRows(rows){
+  // skip title lines that Excel exports put above the header: header is the first row with 3+ filled cells
+  let h = rows.findIndex(r => r.filter(x=>String(x).trim()).length>=3);
+  if (h<0) h=0;
+  const head = rows[h].map(x=>String(x).trim()), body = rows.slice(h+1);
+  const used = new Set(), cols = [];
+  let tickerIdx = head.findIndex(x=>/^(ticker|symbol|ric|instrument|identifier|id)\b/i.test(x));
+  if (tickerIdx<0) tickerIdx = 0;
+  const nameIdx = head.findIndex((x,i)=>i!==tickerIdx && /(company|^name$|common name|security name)/i.test(x));
+  head.forEach((label,i) => {
+    let key = i===tickerIdx ? "ticker" : i===nameIdx ? "name" : label.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"") || "col"+i;
+    while (used.has(key)) key += "_";
+    used.add(key);
+    const vals = body.map(r=>r[i]).filter(v=>v!=null && String(v).trim()!=="");
+    const nums = vals.map(toNum).filter(v=>v!==null);   // null = blank-ish (NA, --, n/m)
+    const numeric = i!==tickerIdx && i!==nameIdx && nums.length > 0 && nums.filter(v=>!isNaN(v)).length/nums.length >= .8;
+    let fmt = "text";
+    if (numeric) fmt = /%|yield|return|growth|margin|roe|roa|roic|upside|chg|change/i.test(label) ? "pct"
+                    : /p\/e|\bpe\b|ev\/|p\/b|p\/s|multiple|\bx\b/i.test(label) ? "x" : "num";
+    else if (i!==tickerIdx && i!==nameIdx){
+      const u = new Set(vals).size;
+      if (u <= 80 && u < Math.max(4, vals.length*.6)) fmt = "cat";
+    }
+    cols.push({key,label:label||key,fmt,i});
+  });
+  const out = body.map(r => {
+    const o = {};
+    for (const c of cols){
+      const raw = r[c.i];
+      if (raw==null || String(raw).trim()==="") continue;
+      const v = isNum(c) ? toNum(raw) : String(raw).trim();
+      if (v!==null && !(typeof v==="number" && isNaN(v))) o[c.key] = v;
+    }
+    return o;
+  }).filter(o => o.ticker);
+  return { columns: cols.map(({i,...c})=>c), rows: out };
+}
+
+/* ---------- filters UI ---------- */
+function median(a){ if(!a.length) return null; const s=[...a].sort((x,y)=>x-y), m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; }
+
+function buildFilters(){
+  const cats = D.columns.filter(isGroup);
+  $("catFilters").innerHTML = cats.length ? "<h2>Groups</h2>" + cats.map(c => {
+    const counts = new Map();
+    for (const r of D.rows) for (const v of asList(r[c.key])) counts.set(v,(counts.get(v)||0)+1);
+    const opts = [...counts].sort((a,b)=>b[1]-a[1]);
+    return `<details class="dd" data-cat="${esc(c.key)}"><summary><b>${esc(c.label)}</b><span class="muted" data-sum>All</span></summary>
+      <div class="checks"><div class="tools"><button type="button" data-all>All</button><button type="button" data-none>None</button></div>
+      ${opts.map(([v,n])=>`<label><input type="checkbox" value="${esc(v)}" checked> ${esc(v)}<span class="c">${n}</span></label>`).join("")}</div></details>`;
+  }).join("") : "";
+
+  $("numFilters").innerHTML = D.columns.filter(isNum).map(c => {
+    const vs = D.rows.map(r=>val(r,c)).filter(v=>typeof v==="number");
+    const med = median(vs);
+    const medTxt = med==null ? "no data" : "median " + fmtCell(c, med).replace(/<[^>]+>/g,"");
+    return `<div class="rng" data-num="${esc(c.key)}"><label for="mn_${esc(c.key)}">${esc(c.label)}${unit(c)&&c.fmt!=="usd"&&!c.label.includes("(")?` <span class="muted">(${unit(c)})</span>`:""}<small>${esc(medTxt)}</small></label>
+      <input id="mn_${esc(c.key)}" inputmode="decimal" placeholder="min" aria-label="${esc(c.label)} minimum">
+      <input id="mx_${esc(c.key)}" inputmode="decimal" placeholder="max" aria-label="${esc(c.label)} maximum"></div>`;
+  }).join("");
+
+  $("catFilters").querySelectorAll("details.dd").forEach(dd => {
+    const key = dd.dataset.cat;
+    dd.addEventListener("change", () => { readCat(dd,key); run(); });
+    dd.querySelector("[data-all]").onclick = () => { dd.querySelectorAll("input").forEach(i=>i.checked=true); readCat(dd,key); run(); };
+    dd.querySelector("[data-none]").onclick = () => { dd.querySelectorAll("input").forEach(i=>i.checked=false); readCat(dd,key); run(); };
+  });
+  $("numFilters").querySelectorAll(".rng").forEach(el => {
+    const key = el.dataset.num, [mn,mx] = el.querySelectorAll("input");
+    const upd = () => {
+      const a = toNum(mn.value), b = toNum(mx.value);
+      const r = [a===null||isNaN(a)?null:a, b===null||isNaN(b)?null:b];
+      if (r[0]===null && r[1]===null) delete S.ranges[key]; else S.ranges[key]=r;
+      run();
+    };
+    mn.addEventListener("input", upd); mx.addEventListener("input", upd);
+  });
+  renderColsPanel(); renderScreenSel();
+}
+
+function readCat(dd, key){
+  const boxes = [...dd.querySelectorAll("input")];
+  const on = boxes.filter(b=>b.checked).map(b=>b.value);
+  if (on.length===boxes.length) delete S.cats[key]; else S.cats[key] = on;
+}
+
+function syncFilterUI(){
+  $("q").value = S.q || "";
+  $("catFilters").querySelectorAll("details.dd").forEach(dd => {
+    const sel = S.cats[dd.dataset.cat];
+    dd.querySelectorAll("input").forEach(i => i.checked = !sel || sel.includes(i.value));
+  });
+  $("numFilters").querySelectorAll(".rng").forEach(el => {
+    const r = S.ranges[el.dataset.num] || [null,null], [mn,mx] = el.querySelectorAll("input");
+    mn.value = r[0]??""; mx.value = r[1]??"";
+  });
+}
+
+/* ---------- screening ---------- */
+function run(){
+  const cols = D.columns, byKey = Object.fromEntries(cols.map(c=>[c.key,c]));
+  const q = (S.q||"").trim().toLowerCase();
+  const textCols = cols.filter(c=>c.fmt==="text");
+  const ranges = Object.entries(S.ranges).filter(([k])=>byKey[k]);
+  const cats = Object.entries(S.cats).filter(([k])=>byKey[k]).map(([k,v])=>[k,new Set(v)]);
+  view = D.rows.filter(r => {
+    if (q && !textCols.some(c => String(r[c.key]??"").toLowerCase().includes(q))) return false;
+    for (const [k,set] of cats) if (!asList(r[k]).some(v=>set.has(v))) return false;
+    for (const [k,[a,b]] of ranges){
+      const v = val(r, byKey[k]);
+      if (typeof v!=="number") return false;
+      if (a!==null && v<a) return false;
+      if (b!==null && v>b) return false;
+    }
+    return true;
+  });
+  const sc = byKey[S.sort.key], dir = S.sort.dir;
+  if (sc) view.sort((x,y) => {
+    const a = isNum(sc)?val(x,sc):x[sc.key], b = isNum(sc)?val(y,sc):y[sc.key];
+    const an = a==null||a==="", bn = b==null||b==="";
+    if (an||bn) return an&&bn?0:an?1:-1;   // blanks always last
+    return (typeof a==="number" ? a-b : String(a).localeCompare(String(b))) * dir;
+  });
+  render(); save(K.last, S);
+}
+
+function render(){
+  const cols = D.columns.filter(c => c.key==="ticker" || !hidden.has(c.key)).filter(c => !(c.key==="name" && D.hasName));
+  $("thead").innerHTML = cols.map(c => {
+    const on = S.sort.key===c.key, arrow = on ? (S.sort.dir>0?"▲":"▼") : "";
+    return `<th class="${isNum(c)?"":"t"} ${on?"on":""}" aria-sort="${on?(S.sort.dir>0?"ascending":"descending"):"none"}" ${c.code?`title="${esc(c.code)}"`:""}><button type="button" data-k="${esc(c.key)}">${esc(c.label)}<span aria-hidden="true">${arrow}</span></button></th>`;
+  }).join("");
+  const MAX = 1000;
+  $("tbody").innerHTML = view.length ? view.slice(0,MAX).map(r => "<tr>" + cols.map(c => {
+    if (c.key==="ticker") return `<td class="tk"><b>${esc(r.ticker)}</b>${D.hasName&&r.name?`<small title="${esc(r.name)}">${esc(r.name)}</small>`:""}</td>`;
+    if (c.fmt==="tags") return `<td class="t">${asList(r[c.key]).map(v=>`<span class="tag">${esc(v)}</span>`).join(" ")||'<span class="muted">–</span>'}</td>`;
+    return isNum(c) ? `<td class="num">${fmtCell(c, r[c.key])}</td>` : `<td class="t" title="${esc(r[c.key]??"")}">${r[c.key]==null?'<span class="muted">–</span>':esc(r[c.key])}</td>`;
+  }).join("") + "</tr>").join("") : `<tr><td class="empty" colspan="${cols.length}">Nothing passes this screen. Loosen a filter.</td></tr>`;
+  $("count").textContent = `${view.length.toLocaleString()} of ${D.rows.length.toLocaleString()} match${view.length>MAX?` · showing first ${MAX}`:""}`;
+  renderChips();
+}
+
+function renderChips(){
+  const byKey = Object.fromEntries(D.columns.map(c=>[c.key,c]));
+  const chips = [];
+  if (S.q) chips.push([`“${S.q}”`, () => { S.q=""; }]);
+  for (const [k,v] of Object.entries(S.cats)) if (byKey[k]) chips.push([`${byKey[k].label}: ${v.length===1?v[0]:v.length+" selected"}`, () => { delete S.cats[k]; }]);
+  for (const [k,[a,b]] of Object.entries(S.ranges)) if (byKey[k]){
+    const u = byKey[k].fmt==="pct"?"%":byKey[k].fmt==="x"?"x":"";
+    chips.push([`${byKey[k].label} ${a!==null&&b!==null?`${a}${u}–${b}${u}`:a!==null?`≥ ${a}${u}`:`≤ ${b}${u}`}`, () => { delete S.ranges[k]; }]);
+  }
+  $("chips").innerHTML = chips.map((c,i)=>`<button type="button" class="chip" data-i="${i}" aria-label="Remove filter ${esc(c[0])}">${esc(c[0])}</button>`).join("");
+  $("chips").querySelectorAll(".chip").forEach(b => b.onclick = () => { chips[+b.dataset.i][1](); syncFilterUI(); markActive(); run(); });
+  markActive();
+}
+
+function markActive(){
+  $("numFilters").querySelectorAll(".rng").forEach(el => el.classList.toggle("on", !!S.ranges[el.dataset.num]));
+  $("catFilters").querySelectorAll("details.dd").forEach(dd => {
+    const sel = S.cats[dd.dataset.cat];
+    dd.classList.toggle("on", !!sel);
+    dd.querySelector("[data-sum]").textContent = !sel ? "All" : sel.length===1 ? sel[0] : `${sel.length} selected`;
+  });
+}
+
+/* ---------- columns ---------- */
+function renderColsPanel(){
+  const cols = D.columns.filter(c=>c.key!=="ticker" && !(c.key==="name"&&D.hasName));
+  $("colsPanel").innerHTML = cols.map(c=>`<label><input type="checkbox" value="${esc(c.key)}" ${hidden.has(c.key)?"":"checked"}> ${esc(c.label)}</label>`).join("");
+  $("colsPanel").onchange = e => { const k=e.target.value; e.target.checked?hidden.delete(k):hidden.add(k); save(K.hidden,[...hidden]); render(); };
+}
+$("colsBtn").onclick = () => { const p=$("colsPanel"); p.hidden=!p.hidden; $("colsBtn").setAttribute("aria-expanded", String(!p.hidden)); };
+document.addEventListener("click", e => { if (!e.target.closest(".cols")){ $("colsPanel").hidden=true; $("colsBtn").setAttribute("aria-expanded","false"); } });
+
+/* ---------- saved screens ---------- */
+function screens(){ return load(K.screens) || {}; }
+function renderScreenSel(){
+  const keys = new Set(D.columns.map(c=>c.key));
+  const presets = Object.entries(PRESETS).filter(([,p]) => Object.keys(p.ranges).every(k=>keys.has(k)));
+  const mine = Object.keys(screens());
+  $("screenSel").innerHTML = `<option value="">Custom</option>`
+    + (mine.length ? `<optgroup label="Saved">${mine.map(n=>`<option value="s:${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>` : "")
+    + (presets.length ? `<optgroup label="Starter screens">${presets.map(([n])=>`<option value="p:${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>` : "");
+}
+$("screenSel").onchange = () => {
+  const v = $("screenSel").value;
+  $("delScreen").disabled = !v.startsWith("s:");
+  if (!v) return;
+  const src = v.startsWith("s:") ? screens()[v.slice(2)] : PRESETS[v.slice(2)];
+  if (src) applyScreen(src);
+};
+function applyScreen(src, quiet){
+  S = Object.assign(blankState(), JSON.parse(JSON.stringify(src)));
+  S.cats = S.cats || {}; S.ranges = S.ranges || {};
+  syncFilterUI(); run();
+}
+$("saveScreen").onclick = () => {
+  const name = (prompt("Name this screen:", $("screenSel").value.startsWith("s:") ? $("screenSel").value.slice(2) : "") || "").trim();
+  if (!name) return;
+  const all = screens(); all[name] = S; save(K.screens, all);
+  renderScreenSel(); $("screenSel").value = "s:"+name; $("delScreen").disabled = false; toast(`Saved “${name}”`);
+};
+$("delScreen").onclick = () => {
+  const v = $("screenSel").value; if (!v.startsWith("s:")) return;
+  const all = screens(); delete all[v.slice(2)]; save(K.screens, all);
+  renderScreenSel(); $("delScreen").disabled = true; toast("Deleted");
+};
+$("resetBtn").onclick = () => { $("screenSel").value=""; $("delScreen").disabled=true; applyScreen({sort:S.sort}); };
+const resetSel = () => { if ($("screenSel").value){ $("screenSel").value=""; $("delScreen").disabled=true; } };
+$("numFilters").addEventListener("input", resetSel);
+$("catFilters").addEventListener("change", resetSel);
+
+/* ---------- misc wiring ---------- */
+$("q").addEventListener("input", e => { S.q = e.target.value; run(); });
+$("thead").addEventListener("click", e => {
+  const b = e.target.closest("button[data-k]"); if (!b) return;
+  const k = b.dataset.k, c = D.columns.find(c=>c.key===k);
+  S.sort = S.sort.key===k ? {key:k,dir:-S.sort.dir} : {key:k,dir:isNum(c)?-1:1};
+  run();
+});
+$("loadBtn").onclick = $("pickBtn").onclick = () => $("file").click();
+$("file").onchange = e => { readFile(e.target.files[0]); e.target.value=""; };
+["dragenter","dragover"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave","drop"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t==="drop"||!e.relatedTarget) $("drop").classList.remove("over"); }));
+document.addEventListener("drop", e => readFile(e.dataTransfer.files[0]));
+$("clearBtn").onclick = () => { if (!confirm("Forget the dataset saved in this browser?")) return; localStorage.removeItem(K.data); D=null; showEmpty(); };
+$("exportBtn").onclick = () => {
+  const cols = D.columns.filter(c => c.key==="ticker" || c.key==="name" || !hidden.has(c.key));
+  const q = v => { v = Array.isArray(v) ? v.join("; ") : v; return v==null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : String(v); };
+  const csv = [cols.map(c=>q(c.label+(c.fmt==="bn"?" ($B)":c.fmt==="pct"?" (%)":""))).join(","), ...view.map(r=>cols.map(c=>q(r[c.key])).join(","))].join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download = `screen-${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+};
+$("theme").onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark"; save("mv:theme", r.dataset.theme);
+};
+
+init();
+</script>
+</body>
+</html>
