@@ -18,6 +18,8 @@ Usage:
     ~/.venvs/lseg/bin/python scripts/lseg_screener.py -u "AAPL.O,MSFT.O,NVDA.O"
     ~/.venvs/lseg/bin/python scripts/lseg_screener.py -u 'SCREEN(U(IN(Equity(active,public,primary))),IN(TR.ExchangeCountryCode,"US"),TR.CompanyMarketCap(Scale=9)>=2,CURN=USD)'
     python3 scripts/lseg_screener.py --demo --serve                      # fake data, no Workspace needed
+    ~/.venvs/lseg/bin/python scripts/lseg_screener.py --install-agent    # keep a data server running in the
+        # background so blee1236.github.io/screener.html can show your data on this Mac (with a Refresh button)
 
 "us" (the default) is every operating company with a primary listing on a US exchange (~4,800; no OTC,
 funds or SPACs), plus every stock the site mentions (S&P 500 list on movers.html, dashboard watchlist,
@@ -488,17 +490,141 @@ def probe(codes):
         ld.close_session()
 
 
-def serve(port):
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(ROOT))
-    handler.log_message = lambda *a, **k: None
-    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)  # localhost only
+# The public page (blee1236.github.io/screener.html) may read your data from this Mac's local server.
+# Only these origins get CORS access, and the server only listens on 127.0.0.1, so the data never
+# leaves this machine: another visitor's browser would be asking *their own* computer, which has nothing.
+SITE_ORIGINS = {"https://blee1236.github.io"}
+PLIST = Path.home() / "Library" / "LaunchAgents" / "io.github.blee1236.screener.plist"
+LOG = Path.home() / "Library" / "Logs" / "lseg-screener.log"
+
+REFRESH = {"running": False, "started": None, "finished": None, "ok": None, "tail": []}
+_refresh_lock = threading.Lock()
+
+
+def _run_refresh():
+    """Re-run the pull in a child process; the server keeps serving the old file until it's replaced."""
+    import subprocess
+    REFRESH.update(running=True, started=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                   finished=None, ok=None, tail=[])
+    try:
+        proc = subprocess.Popen([sys.executable, "-W", "ignore", str(Path(__file__).resolve())],
+                                cwd=str(ROOT), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        for line in proc.stdout:
+            line = line.rstrip()
+            if line and "FutureWarning" not in line and "infer_objects" not in line:
+                REFRESH["tail"] = (REFRESH["tail"] + [line])[-6:]
+        REFRESH["ok"] = proc.wait() == 0
+    except Exception as e:
+        REFRESH.update(ok=False, tail=REFRESH["tail"] + [str(e)])
+    finally:
+        REFRESH.update(running=False, finished=dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"))
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=str(ROOT), **k)
+
+    def log_message(self, *a):
+        pass
+
+    def _origin_ok(self):
+        o = self.headers.get("Origin")
+        return o is None or o in SITE_ORIGINS or o.startswith(("http://127.0.0.1:", "http://localhost:"))
+
+    def _cors(self):
+        o = self.headers.get("Origin")
+        if o and self._origin_ok():
+            self.send_header("Access-Control-Allow-Origin", o)
+            self.send_header("Access-Control-Allow-Private-Network", "true")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST")
+            self.send_header("Vary", "Origin")
+        self.send_header("Cache-Control", "no-store")
+
+    def _json(self, code, obj=None, raw=None):
+        body = raw if raw is not None else json.dumps(obj).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self._cors()
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(204 if self._origin_ok() else 403)
+        self._cors()
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/screener.json":
+            if not self._origin_ok():
+                return self._json(403, {"error": "origin not allowed"})
+            if not OUT.exists():
+                return self._json(404, {"error": "no data yet: run a refresh"})
+            return self._json(200, raw=OUT.read_bytes())
+        if path == "/status":
+            return self._json(200, {**REFRESH, "has_data": OUT.exists()})
+        if self.headers.get("Origin") and not self._origin_ok():
+            return self._json(403, {"error": "origin not allowed"})
+        return super().do_GET()
+
+    def do_POST(self):
+        if self.path.split("?")[0] != "/refresh":
+            return self._json(404, {"error": "not found"})
+        if not self.headers.get("Origin") or not self._origin_ok():   # only our pages may trigger a pull
+            return self._json(403, {"error": "origin not allowed"})
+        with _refresh_lock:
+            if not REFRESH["running"]:
+                threading.Thread(target=_run_refresh, daemon=True).start()
+                REFRESH["running"] = True
+        return self._json(202, {"started": True})
+
+
+def serve(port, open_browser=True):
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)  # localhost only
     url = f"http://127.0.0.1:{port}/screener.html"
-    print(f"Serving {url}  (Ctrl-C to stop)")
-    threading.Timer(0.5, webbrowser.open, [url]).start()
+    print(f"Serving {url}  (Ctrl-C to stop)", flush=True)
+    if open_browser:
+        threading.Timer(0.5, webbrowser.open, [url]).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         print()
+
+
+def install_agent(port):
+    """Run the data server in the background at login (macOS launchd), so the public page can always reach it."""
+    import plistlib
+    import subprocess
+    py = Path(sys.executable)
+    # zsh -i so the server (and the refreshes it starts) see LSEG_APP_KEY from ~/.zshrc
+    cmd = f"exec '{py}' '{Path(__file__).resolve()}' --serve-only --no-browser --port {port}"
+    PLIST.parent.mkdir(parents=True, exist_ok=True)
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    PLIST.write_bytes(plistlib.dumps({
+        "Label": PLIST.stem,
+        "ProgramArguments": ["/bin/zsh", "-ic", cmd],
+        "WorkingDirectory": str(ROOT),
+        "RunAtLoad": True,
+        "KeepAlive": True,
+        "StandardOutPath": str(LOG),
+        "StandardErrorPath": str(LOG),
+    }))
+    uid = os.getuid()
+    subprocess.run(["launchctl", "bootout", f"gui/{uid}", str(PLIST)], capture_output=True)
+    r = subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(PLIST)], capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"launchctl bootstrap failed: {r.stderr.strip()}")
+    print(f"Installed {PLIST.name}: the screener data server now runs at login on 127.0.0.1:{port}.\n"
+          f"Log: {LOG}\nRemove it with: {py} {Path(__file__).resolve()} --uninstall-agent")
+
+
+def uninstall_agent():
+    import subprocess
+    subprocess.run(["launchctl", "bootout", f"gui/{os.getuid()}", str(PLIST)], capture_output=True)
+    PLIST.unlink(missing_ok=True)
+    print("Removed the background screener data server.")
 
 
 def main():
@@ -511,10 +637,18 @@ def main():
     ap.add_argument("--serve", action="store_true", help="then serve the site on localhost and open the screener")
     ap.add_argument("--serve-only", action="store_true", help="skip the pull, just serve the existing file")
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--no-browser", action="store_true", help="with --serve/--serve-only, don't open a browser tab")
+    ap.add_argument("--install-agent", action="store_true",
+                    help="run the data server in the background at login, so blee1236.github.io/screener.html can load your data")
+    ap.add_argument("--uninstall-agent", action="store_true", help="remove that background server")
     args = ap.parse_args()
 
     if args.probe:
         return probe(args.probe)
+    if args.install_agent:
+        return install_agent(args.port)
+    if args.uninstall_agent:
+        return uninstall_agent()
     if not args.serve_only:
         u = args.universe.strip()
         u = "0#.SPX" if u.lower() == "spx" else u
@@ -535,7 +669,7 @@ def main():
             print(f"No data for: {', '.join(data['dropped_fields'])} (find the right code in Workspace's Data Item Browser, add it to FIELDS)")
 
     if args.serve or args.serve_only:
-        serve(args.port)
+        serve(args.port, open_browser=not args.no_browser)
 
 
 if __name__ == "__main__":

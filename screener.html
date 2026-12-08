@@ -101,6 +101,12 @@ td.empty{text-align:center;color:var(--muted);padding:28px}
 .drop{border:2px dashed var(--line);border-radius:12px;padding:26px;margin:16px 0;transition:border-color .15s,background .15s}
 .drop.over{border-color:var(--accent);background:var(--acc-soft)}
 .how{text-align:left;background:var(--surface2);border-radius:8px;padding:12px 14px;font-size:13px;margin-top:14px}
+.how summary{cursor:pointer}
+.bridge{margin:18px 0 4px}
+.bridge .note{max-width:560px;margin:10px auto 0}
+.bridge .note.err{color:var(--down)}
+.pill.busy .dot{background:var(--accent);animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.3}to{opacity:1}}
 .how ol{margin:6px 0 0;padding-left:20px}
 .how li{margin:3px 0}
 code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--surface2);border:1px solid var(--line);border-radius:4px;padding:1px 4px}
@@ -151,6 +157,7 @@ code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
     <h1>Stock screener</h1>
     <span class="pill" id="status" role="status"><span class="dot"></span><span id="statusText">Looking for data…</span></span>
     <span class="spacer"></span>
+    <button class="btn primary" id="refreshBtn" type="button" hidden title="Pull fresh numbers from LSEG Workspace (needs Workspace open and signed in)">Refresh from LSEG</button>
     <button class="btn" id="loadBtn" type="button">Load file…</button>
     <button class="btn" id="exportBtn" type="button" disabled>Export CSV</button>
     <button class="btn" id="clearBtn" type="button" hidden title="Forget the dataset saved in this browser">Clear data</button>
@@ -159,22 +166,26 @@ code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
   </header>
 
   <section class="card empty-state" id="empty" hidden>
-    <h2>Bring your own data</h2>
-    <p>This screener has no data of its own. Market data from FactSet and LSEG is licensed to you, so it never gets published here. It loads from your machine and stays in your browser.</p>
+    <h2>Stock screener</h2>
+    <p>This page has no market data of its own. FactSet and LSEG data is licensed to whoever pulls it, so it's never published here. The page loads data from your own computer, and it stays in your browser.</p>
+    <div class="bridge">
+      <button class="btn primary" type="button" id="bridgeBtn">Load my data from this Mac</button>
+      <p class="note" id="bridgeMsg">Connects to the screener's data server running on this computer. If Chrome asks to let this site reach devices on your local network, click <b>Allow</b>. It only talks to this computer.</p>
+    </div>
     <div class="drop" id="drop">
-      <p><b>Drop a CSV or JSON file here</b></p>
+      <p><b>Or drop a CSV or JSON file here</b></p>
       <p class="note">An Excel export from Workspace or FactSet works: one row per stock, a ticker column, one column per metric.</p>
-      <button class="btn primary" type="button" id="pickBtn">Choose file…</button>
+      <button class="btn" type="button" id="pickBtn">Choose file…</button>
     </div>
-    <div class="how">
-      <b>Live from LSEG Workspace (on your Mac)</b>
+    <details class="how">
+      <summary><b>Setting up the data server (one time, on a Mac with LSEG Workspace)</b></summary>
       <ol>
-        <li>Open Workspace and sign in.</li>
-        <li>Run <code>~/.venvs/lseg/bin/python scripts/lseg_screener.py --serve</code> from the site folder.</li>
-        <li>The script pulls the S&amp;P 500 (or any chain or <code>SCREEN()</code> you pass with <code>-u</code>) and opens this page on localhost with the data loaded.</li>
+        <li>Clone the site repo and install the LSEG library: <code>python3 -m venv ~/.venvs/lseg &amp;&amp; ~/.venvs/lseg/bin/pip install lseg-data</code></li>
+        <li>Get an app key in Workspace (search <b>APPKEY</b>) and add <code>export LSEG_APP_KEY=…</code> to <code>~/.zshrc</code>.</li>
+        <li>With Workspace open and signed in, run <code>~/.venvs/lseg/bin/python scripts/lseg_screener.py --install-agent</code>. That keeps the data server running in the background.</li>
+        <li>Come back here, click <b>Load my data from this Mac</b>, then <b>Refresh from LSEG</b>. The first pull of every US-listed stock takes about 5 minutes.</li>
       </ol>
-      <p class="note" style="margin:8px 0 0">Setup notes are at the top of <code>scripts/lseg_screener.py</code>. Run <code>--demo</code> to try the page with fake data.</p>
-    </div>
+    </details>
   </section>
 
   <div class="layout" id="app" hidden>
@@ -228,7 +239,31 @@ code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
 
 const $ = id => document.getElementById(id);
 const LOCAL_URL = "data/screener.local.json";   // written by scripts/lseg_screener.py, gitignored
-const K = { data:"scr:data", screens:"scr:screens", hidden:"scr:hidden", last:"scr:last" };
+const BRIDGE = "http://127.0.0.1:8765";           // the data server on the visitor's own computer (lseg_screener.py)
+const ON_LOCAL = ["127.0.0.1","localhost"].includes(location.hostname);
+const API = ON_LOCAL ? "" : BRIDGE;
+const K = { data:"scr:data", screens:"scr:screens", hidden:"scr:hidden", last:"scr:last", bridge:"scr:bridge" };
+let serverUp = false;
+
+/* Saved copy of the last dataset, in IndexedDB (localStorage is too small for ~5,000 stocks). */
+const idb = (() => {
+  let p;
+  const open = () => p ||= new Promise((res, rej) => {
+    const r = indexedDB.open("screener", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  const tx = (mode, fn) => Promise.race([      // never let storage trouble hang the page
+    open().then(db => new Promise((res, rej) => {
+      const t = db.transaction("kv", mode), q = fn(t.objectStore("kv"));
+      t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error);
+    })),
+    new Promise((_, rej) => setTimeout(() => rej(new Error("storage timeout")), 4000)),
+  ]);
+  return { get: k => tx("readonly", s => s.get(k)).catch(()=>null),
+           set: (k,v) => tx("readwrite", s => s.put(v,k)).then(()=>true).catch(()=>false),
+           del: k => tx("readwrite", s => s.delete(k)).catch(()=>null) };
+})();
 const DEFAULT_HIDDEN = ["name","industry","country","ev","pb","ret_1m","beta","days_cover"];
 
 // Starter screens. Each has a market-cap floor ($B): across the whole US market, micro-caps with
@@ -305,28 +340,78 @@ function setData(d, origin){
   $("empty").hidden = true; $("app").hidden = false;
   $("exportBtn").disabled = false;
   $("clearBtn").hidden = origin === "local" || origin === "demo";
-  $("foot").textContent = origin==="demo" ? "Demo data: made-up companies and numbers, for trying the page only."
-    : origin==="local"
-    ? `Loaded ${D.rows.length} rows from ${LOCAL_URL} on this machine. Re-run the script to refresh.`
-    : `${D.rows.length} rows, saved in this browser only. Nothing is uploaded.`;
+  $("refreshBtn").hidden = !serverUp || origin === "demo";
+  const n = D.rows.length.toLocaleString();
+  $("foot").textContent = {
+    demo:   "Demo data: made-up companies and numbers, for trying the page only.",
+    local:  `${n} stocks from the data file on this computer.`,
+    bridge: `${n} stocks from the data server on this computer. A copy is saved in this browser; nothing is uploaded.`,
+    saved:  `${n} stocks from the copy saved in this browser. The data server on this computer isn't reachable, so Refresh is off.`,
+  }[origin] || `${n} rows, saved in this browser only. Nothing is uploaded.`;
   if (D.dropped_fields && D.dropped_fields.length) $("foot").textContent += ` Fields that didn't resolve: ${D.dropped_fields.join(", ")}.`;
   buildFilters(); applyScreen(load(K.last) || S, true);
 }
 
 function showEmpty(){
-  $("empty").hidden = false; $("app").hidden = true; $("exportBtn").disabled = true; $("clearBtn").hidden = true;
+  $("empty").hidden = false; $("app").hidden = true; $("exportBtn").disabled = true; $("clearBtn").hidden = true; $("refreshBtn").hidden = !serverUp;
   $("status").className = "pill"; $("statusText").textContent = "No data loaded"; $("foot").textContent = "";
 }
 
+async function getJSON(url){
+  const r = await fetch(url, {cache:"no-store", targetAddressSpace:"loopback"});
+  if (!r.ok) throw new Error(r.status===404 ? "The data server is running but has no data yet. Click Refresh from LSEG." : "HTTP "+r.status);
+  return r.json();
+}
+
+async function fromServer(){
+  const d = await getJSON(ON_LOCAL ? LOCAL_URL : BRIDGE + "/screener.json");
+  serverUp = true;
+  if (!ON_LOCAL) idb.set("data", d);
+  setData(d, d.universe==="demo" ? "demo" : ON_LOCAL ? "local" : "bridge");
+}
+
 async function init(){
-  try{
-    const r = await fetch(LOCAL_URL, {cache:"no-store"});
-    if (r.ok){ const d = await r.json(); setData(d, d.universe==="demo" ? "demo" : "local"); return; }
-  }catch{}
-  const cached = load(K.data);
-  if (cached){ try{ setData(cached, "cache"); return; }catch{} }
+  if (ON_LOCAL || load(K.bridge)){
+    try{ await fromServer(); return; }catch{}
+    try{ await getJSON(API + "/status"); serverUp = true; }catch{}   // up but empty?
+  }
+  const saved = await idb.get("data") || load(K.data);
+  if (saved){ try{ setData(saved, load(K.bridge) ? "saved" : "cache"); return; }catch{} }
   showEmpty();
 }
+
+$("bridgeBtn").onclick = async () => {
+  const msg = $("bridgeMsg"), btn = $("bridgeBtn");
+  btn.disabled = true; btn.textContent = "Connecting…"; msg.classList.remove("err");
+  try{
+    await fromServer(); save(K.bridge, true); toast("Connected. This browser will load your data automatically from now on.");
+  }catch(e){
+    msg.classList.add("err");
+    msg.innerHTML = /no data yet/.test(e.message) ? esc(e.message)
+      : "Couldn't reach a data server on this computer. Start it with <code>lseg_screener.py --install-agent</code> (see setup below). If Chrome asked about local network access, allow it.";
+    if (/no data yet/.test(e.message)){ save(K.bridge, true); serverUp = true; $("refreshBtn").hidden = false; }
+  }finally{ btn.disabled = false; btn.textContent = "Load my data from this Mac"; }
+};
+
+let polling = null;
+$("refreshBtn").onclick = async () => {
+  if (polling) return;
+  try{
+    const r = await fetch(API + "/refresh", {method:"POST", targetAddressSpace:"loopback"});
+    if (!r.ok) throw new Error("HTTP "+r.status);
+  }catch(e){ toast("Couldn't start a refresh: the data server isn't reachable"); return; }
+  const btn = $("refreshBtn"); btn.disabled = true; btn.textContent = "Refreshing…";
+  const st = $("status"), prev = st.className; st.className = "pill busy";
+  $("statusText").textContent = "Pulling from LSEG Workspace… about 5 minutes for every US stock";
+  polling = setInterval(async () => {
+    let s; try{ s = await getJSON(API + "/status"); }catch{ return; }
+    const last = (s.tail||[]).slice(-1)[0];
+    if (s.running){ if (last) $("statusText").textContent = "Refreshing: " + last.trim(); return; }
+    clearInterval(polling); polling = null; btn.disabled = false; btn.textContent = "Refresh from LSEG"; st.className = prev;
+    if (s.ok){ await fromServer().catch(()=>{}); toast("Fresh data loaded"); }
+    else { toast("Refresh failed: " + (last || "see the server log")); if (D) setData(D, ON_LOCAL ? "local" : "bridge"); else showEmpty(); }
+  }, 4000);
+};
 
 function readFile(file){
   if (!file) return;
@@ -337,8 +422,7 @@ function readFile(file){
       const d = /\.json$/i.test(file.name) || /^\s*[\[{]/.test(text) ? fromJSON(JSON.parse(text)) : fromRows(parseCSV(text));
       d.source = d.source || file.name;
       setData(d, "file");
-      if (!save(K.data, d)) toast("Loaded, but too big to keep in this browser after reload");
-      else toast(`Loaded ${d.rows.length} rows`);
+      idb.set("data", d).then(ok => toast(ok ? `Loaded ${d.rows.length} rows` : "Loaded, but couldn't save a copy in this browser"));
     }catch(e){ toast(e.message || "Couldn't read that file"); }
   };
   rd.readAsText(file);
@@ -606,7 +690,10 @@ $("file").onchange = e => { readFile(e.target.files[0]); e.target.value=""; };
 ["dragenter","dragover"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); $("drop").classList.add("over"); }));
 ["dragleave","drop"].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t==="drop"||!e.relatedTarget) $("drop").classList.remove("over"); }));
 document.addEventListener("drop", e => readFile(e.dataTransfer.files[0]));
-$("clearBtn").onclick = () => { if (!confirm("Forget the dataset saved in this browser?")) return; localStorage.removeItem(K.data); D=null; showEmpty(); };
+$("clearBtn").onclick = () => {
+  if (!confirm("Forget the data saved in this browser and stop loading from this computer's data server?")) return;
+  localStorage.removeItem(K.data); localStorage.removeItem(K.bridge); idb.del("data"); D=null; serverUp=false; showEmpty();
+};
 $("exportBtn").onclick = () => {
   const cols = D.columns.filter(c => c.key==="ticker" || c.key==="name" || !hidden.has(c.key));
   const q = v => { v = Array.isArray(v) ? v.join("; ") : v; return v==null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : String(v); };
