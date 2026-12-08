@@ -71,6 +71,9 @@ FIELDS = [
     ("ret_1y",     "TR.TotalReturn52Wk",                    "1Y return",         "pct",  None),
     ("beta",       ("TR.WACCBeta", "TR.BetaFiveYear", "TR.Beta"), "Beta",        "num",  None),
     ("rec",        "TR.RecMean",                            "Rec (1=Buy, 5=Sell)", "num", None),
+    # "info" fields aren't table columns: the page shows them in the card you get by clicking a ticker.
+    ("desc",       "TR.BusinessSummary",                    "About",             "info", None),
+    ("hq_city",    "TR.HeadquartersCity",                   "HQ city",           "info", None),
     ("_target",    "TR.PriceTargetMean(Curn=USD)",          "",                  "",     None),
     ("_rev_fy0",   "TR.Revenue(Period=FY0,Curn=USD)",       "",                  "",     None),
     ("_rev_fy1",   "TR.RevenueMean(Period=FY1,Curn=USD)",   "",                  "",     None),
@@ -117,6 +120,34 @@ def _pct_change(new, old):
     if new is None or old is None or old <= 0:
         return None
     return round((new / old - 1) * 100, 2)
+
+
+_ABBREV = re.compile(r"(?:\b(?:Inc|Corp|Co|Ltd|Plc|Cos|No|Nos|St|Mr|Ms|Dr|Jr|Sr|vs|etc|approx|Bros|Intl|Ave)"
+                     r"|\b[A-Z]|\b(?:U\.S|U\.K|S\.A|N\.A|N\.V|S\.p\.A|L\.P|e\.g|i\.e))\.$")
+
+
+def first_sentences(text, n=3, max_chars=480):
+    """First n sentences of a business summary, without splitting on 'Inc.' or 'U.S.'."""
+    if not isinstance(text, str):
+        return None
+    text = re.sub(r"\s+", " ", text).strip()
+    out, start = [], 0
+    for m in re.finditer(r"[.!?](?=\s+[A-Z(\"'])", text):
+        piece = text[start:m.end()]
+        if _ABBREV.search(piece):
+            continue
+        out.append(piece.strip())
+        start = m.end()
+        if len(out) == n or len(" ".join(out)) >= max_chars:
+            break
+    rest = text[start:].strip()
+    if rest and len(out) < n and len(" ".join(out)) < max_chars:
+        out.append(rest)
+    res = " ".join(out)
+    while len(out) > 2 and len(res) > max_chars:   # keep at least two sentences
+        out.pop()
+        res = " ".join(out)
+    return res if len(res) <= max_chars + 200 else res[:max_chars].rsplit(" ", 1)[0] + "…"
 
 
 def _ratio_pct(num, den):
@@ -444,6 +475,8 @@ def build(rows, dropped, universe, source, codes=None):
                 r[key] = fn(r)
         for h in helpers:
             r.pop(h, None)
+        if r.get("desc"):
+            r["desc"] = first_sentences(r["desc"])
         r["ticker"] = r["ric"].split(".")[0]
         r.pop("lists", None)
         out_rows.append({k: v for k, v in r.items() if v is not None})
@@ -451,7 +484,7 @@ def build(rows, dropped, universe, source, codes=None):
     present = {k for r in out_rows for k in r}
     columns = [{"key": "ticker", "label": "Ticker", "fmt": "text"}]
     for key, _, label, fmt, _ in FIELDS:
-        if not key.startswith("_") and key in present:
+        if not key.startswith("_") and fmt != "info" and key in present:
             col = {"key": key, "label": label, "fmt": fmt}
             if key in codes:
                 col["code"] = codes[key]

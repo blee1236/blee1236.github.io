@@ -91,6 +91,17 @@ tbody tr:hover td{background:var(--surface2)}
 td.nm{color:var(--muted)}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--surface2);color:var(--muted);margin-right:2px}
 .tk b{font-size:13.5px}
+.tkb{all:unset;cursor:pointer;display:block;border-radius:4px}
+.tkb:hover b,.tkb[aria-expanded="true"] b{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+.tkb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.pop{position:fixed;z-index:40;width:min(390px,calc(100vw - 24px));background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px 15px;box-shadow:0 10px 30px rgba(12,35,64,.18)}
+.pop h3{margin:0 26px 3px 0;font-size:15px;line-height:1.3}
+.pop h3 span{color:var(--muted);font-weight:500}
+.pop .meta{font-size:12px;color:var(--muted);margin:0}
+.pop p.desc{margin:10px 0 0;font-size:13.5px;line-height:1.5}
+.pop p.desc.none{color:var(--muted);font-style:italic}
+.pop .x{position:absolute;top:8px;right:8px;border:0;background:none;font-size:18px;line-height:1;color:var(--muted);cursor:pointer;padding:4px 6px;border-radius:6px}
+.pop .x:hover{color:var(--ink);background:var(--surface2)}
 .tk small{display:block;color:var(--muted);font-size:11px;max-width:190px;overflow:hidden;text-overflow:ellipsis}
 td.empty{text-align:center;color:var(--muted);padding:28px}
 .cols{position:relative}
@@ -233,6 +244,13 @@ code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
   <p class="note" id="foot" style="margin-top:12px"></p>
 </main>
 <div class="toast" id="toast" role="status"></div>
+<div class="pop" id="pop" role="dialog" aria-modal="false" aria-labelledby="popTitle" hidden>
+  <button type="button" class="x" id="popX" aria-label="Close">×</button>
+  <h3 id="popTitle"></h3>
+  <p class="meta" id="popMeta"></p>
+  <p class="meta" id="popHQ"></p>
+  <p class="desc" id="popDesc"></p>
+</div>
 
 <script>
 (function(){ try{ const th = JSON.parse(localStorage.getItem("mv:theme")); if (th) document.documentElement.dataset.theme = th; }catch{} })();
@@ -598,8 +616,9 @@ function render(){
     return `<th class="${isNum(c)?"":"t"} ${on?"on":""}" aria-sort="${on?(S.sort.dir>0?"ascending":"descending"):"none"}" ${c.code?`title="${esc(c.code)}"`:""}><button type="button" data-k="${esc(c.key)}">${esc(c.label)}<span aria-hidden="true">${arrow}</span></button></th>`;
   }).join("");
   const MAX = 1000;
-  $("tbody").innerHTML = view.length ? view.slice(0,MAX).map(r => "<tr>" + cols.map(c => {
-    if (c.key==="ticker") return `<td class="tk"><b>${esc(r.ticker)}</b>${D.hasName&&r.name?`<small title="${esc(r.name)}">${esc(r.name)}</small>`:""}</td>`;
+  closePop();
+  $("tbody").innerHTML = view.length ? view.slice(0,MAX).map((r,i) => "<tr>" + cols.map(c => {
+    if (c.key==="ticker") return `<td class="tk"><button type="button" class="tkb" data-i="${i}" aria-haspopup="dialog" aria-expanded="false" title="About ${esc(r.name||r.ticker)}"><b>${esc(r.ticker)}</b>${D.hasName&&r.name?`<small>${esc(r.name)}</small>`:""}</button></td>`;
     if (c.fmt==="tags") return `<td class="t">${asList(r[c.key]).map(v=>`<span class="tag">${esc(v)}</span>`).join(" ")||'<span class="muted">–</span>'}</td>`;
     return isNum(c) ? `<td class="num">${fmtCell(c, r[c.key])}</td>` : `<td class="t" title="${esc(r[c.key]??"")}">${r[c.key]==null?'<span class="muted">–</span>':esc(r[c.key])}</td>`;
   }).join("") + "</tr>").join("") : `<tr><td class="empty" colspan="${cols.length}">Nothing passes this screen. Loosen a filter.</td></tr>`;
@@ -637,7 +656,48 @@ function renderColsPanel(){
   $("colsPanel").onchange = e => { const k=e.target.value; e.target.checked?hidden.delete(k):hidden.add(k); save(K.hidden,[...hidden]); render(); };
 }
 $("colsBtn").onclick = () => { const p=$("colsPanel"); p.hidden=!p.hidden; $("colsBtn").setAttribute("aria-expanded", String(!p.hidden)); };
-document.addEventListener("click", e => { if (!e.target.closest(".cols")){ $("colsPanel").hidden=true; $("colsBtn").setAttribute("aria-expanded","false"); } });
+document.addEventListener("click", e => {
+  if (!e.target.closest(".cols")){ $("colsPanel").hidden=true; $("colsBtn").setAttribute("aria-expanded","false"); }
+  if (!e.target.closest("#pop") && !e.target.closest(".tkb")) closePop();
+});
+
+/* ---------- company card (click a ticker) ---------- */
+let popBtn = null;
+const shortCountry = c => ({"United States of America":"United States","United Kingdom of Great Britain and Northern Ireland":"United Kingdom"}[c] || c);
+function openPop(btn){
+  const r = view[+btn.dataset.i]; if (!r) return;
+  const pop = $("pop");
+  $("popTitle").innerHTML = `${esc(r.ticker)}${r.name ? ` <span>· ${esc(r.name)}</span>` : ""}`;
+  $("popMeta").textContent = [r.sector, r.industry].filter(Boolean).join(" · ");
+  $("popHQ").textContent = [r.hq_city, r.country && shortCountry(r.country)].filter(Boolean).join(", ");
+  $("popMeta").hidden = !$("popMeta").textContent; $("popHQ").hidden = !$("popHQ").textContent;
+  const d = $("popDesc"); d.textContent = r.desc || "No description available."; d.classList.toggle("none", !r.desc);
+  if (popBtn) popBtn.setAttribute("aria-expanded","false");
+  popBtn = btn; btn.setAttribute("aria-expanded","true");
+  pop.hidden = false;
+  // place beside the ticker, flipping above or left when it would run off screen
+  const b = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, m = 12;
+  let left = b.right + 10, top = b.top - 6;
+  if (left + w > innerWidth - m) left = Math.max(m, Math.min(b.left, innerWidth - w - m));
+  if (left < b.right && left + w > b.left) top = b.bottom + 8;          // no room beside: go below
+  if (top + h > innerHeight - m) top = Math.max(m, (left < b.right && left + w > b.left ? b.top - h - 8 : innerHeight - h - m));
+  pop.style.left = left + "px"; pop.style.top = top + "px";
+}
+function closePop(){
+  if ($("pop").hidden) return;
+  $("pop").hidden = true;
+  if (popBtn){ popBtn.setAttribute("aria-expanded","false"); }
+  popBtn = null;
+}
+$("tbody").addEventListener("click", e => {
+  const btn = e.target.closest(".tkb"); if (!btn) return;
+  if (btn === popBtn) closePop(); else openPop(btn);
+});
+$("popX").onclick = () => { const b = popBtn; closePop(); b && b.focus(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("pop").hidden){ const b = popBtn; closePop(); b && b.focus(); } });
+document.querySelector(".tablewrap").addEventListener("scroll", closePop, {passive:true});
+addEventListener("resize", closePop);
+addEventListener("scroll", closePop, {passive:true});
 
 /* ---------- saved screens ---------- */
 function screens(){ return load(K.screens) || {}; }
