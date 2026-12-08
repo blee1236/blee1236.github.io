@@ -91,7 +91,16 @@ tbody tr:hover td{background:var(--surface2)}
 td.nm{color:var(--muted)}
 .tag{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--surface2);color:var(--muted);margin-right:2px}
 .tk b{font-size:13.5px}
-.tkb{all:unset;cursor:pointer;display:block;border-radius:4px}
+.tkb{all:unset;cursor:pointer;display:block;border-radius:4px;min-width:0}
+.tkw{display:flex;align-items:flex-start;gap:7px}
+.star{all:unset;cursor:pointer;color:var(--muted);font-size:16px;line-height:1.15;padding:0 1px;border-radius:4px;opacity:.55}
+.star:hover{opacity:1;color:#d79b00}
+.star[aria-pressed="true"]{color:#d79b00;opacity:1}
+.star:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#wlBtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+#wlBtn b{color:#d79b00;font-weight:400}
+#wlBtn[aria-pressed="true"] b{color:#ffd66b}
+.wlnote{font-size:12px;color:var(--muted)}
 .tkb:hover b,.tkb[aria-expanded="true"] b{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 .tkb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pop{position:fixed;z-index:40;width:min(390px,calc(100vw - 24px));background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px 15px;box-shadow:0 10px 30px rgba(12,35,64,.18)}
@@ -226,7 +235,9 @@ code{font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--
       <div class="rhead">
         <span class="count num" id="count" aria-live="polite"></span>
         <div class="chips" id="chips"></div>
+        <span class="wlnote" id="wlNote" hidden>Your starred stocks. Filters are paused; change a filter to go back to the screen.</span>
         <span class="spacer"></span>
+        <button class="btn sm" type="button" id="wlBtn" aria-pressed="false" title="Show only the stocks you've starred"><b>★</b> Watchlist <span id="wlCount" class="num"></span></button>
         <div class="cols">
           <button class="btn sm" type="button" id="colsBtn" aria-expanded="false" aria-controls="colsPanel">Columns</button>
           <div class="checks" id="colsPanel" hidden></div>
@@ -260,7 +271,7 @@ const LOCAL_URL = "data/screener.local.json";   // written by scripts/lseg_scree
 const BRIDGE = "http://127.0.0.1:8765";           // the data server on the visitor's own computer (lseg_screener.py)
 const ON_LOCAL = ["127.0.0.1","localhost"].includes(location.hostname);
 const API = ON_LOCAL ? "" : BRIDGE;
-const K = { data:"scr:data", screens:"scr:screens", hidden:"scr:hidden", last:"scr:last", bridge:"scr:bridge" };
+const K = { data:"scr:data", screens:"scr:screens", hidden:"scr:hidden", last:"scr:last", bridge:"scr:bridge", stars:"scr:stars" };
 let serverUp = false;
 
 /* Saved copy of the last dataset, in IndexedDB (localStorage is too small for ~5,000 stocks). */
@@ -302,6 +313,32 @@ let D = null;          // { columns:[{key,label,fmt}], rows:[...], source, gener
 let S = blankState();  // current screen
 let hidden = new Set(load(K.hidden) || DEFAULT_HIDDEN);
 let view = [];
+
+/* Watchlist: starred stocks, kept in this browser. key -> {t: ticker, at: date starred, px: price then} */
+let stars = load(K.stars) || {};
+let wlView = false;
+const sk = r => r.ric || r.ticker;
+const SINCE = {key:"__since", label:"Since starred", fmt:"pct"}, STARRED = {key:"__at", label:"Starred on", fmt:"date"};
+const today = () => new Date().toLocaleDateString("en-CA");
+function wlCount(){ $("wlCount").textContent = `(${Object.keys(stars).length})`; }
+function toggleStar(r, btn){
+  const k = sk(r);
+  if (stars[k]) delete stars[k];
+  else stars[k] = { t: r.ticker, at: today(), px: typeof r.price === "number" ? r.price : null };
+  save(K.stars, stars); wlCount();
+  if (wlView) return run();
+  const on = !!stars[k];
+  btn.setAttribute("aria-pressed", String(on)); btn.textContent = on ? "★" : "☆";
+  btn.setAttribute("aria-label", `${on ? "Remove" : "Add"} ${r.ticker} ${on ? "from" : "to"} watchlist`);
+  toast(on ? `${r.ticker} added to your watchlist` : `${r.ticker} removed from your watchlist`);
+}
+function setWlView(on){
+  wlView = on;
+  if (!on && S.sort.key.startsWith("__")) S.sort = {key:"mktcap", dir:-1};   // watchlist-only column
+  $("wlBtn").setAttribute("aria-pressed", String(on));
+  $("wlNote").hidden = !on; $("chips").hidden = on;
+  run();
+}
 
 function blankState(){ return { q:"", cats:{}, ranges:{}, sort:{key:"mktcap",dir:-1} }; }
 function load(k){ try{ return JSON.parse(localStorage.getItem(k)); }catch{ return null; } }
@@ -367,6 +404,7 @@ function setData(d, origin){
     saved:  `${n} stocks from the copy saved in this browser. The data server on this computer isn't reachable, so Refresh is off.`,
   }[origin] || `${n} rows, saved in this browser only. Nothing is uploaded.`;
   if (D.dropped_fields && D.dropped_fields.length) $("foot").textContent += ` Fields that didn't resolve: ${D.dropped_fields.join(", ")}.`;
+  wlCount();
   buildFilters(); applyScreen(load(K.last) || S, true);
 }
 
@@ -588,7 +626,14 @@ function run(){
   const textCols = cols.filter(c=>c.fmt==="text");
   const ranges = Object.entries(S.ranges).filter(([k])=>byKey[k]);
   const cats = Object.entries(S.cats).filter(([k])=>byKey[k]).map(([k,v])=>[k,new Set(v)]);
-  view = D.rows.filter(r => {
+  if (wlView){
+    view = D.rows.filter(r => stars[sk(r)]);
+    for (const r of view){
+      const st = stars[sk(r)];
+      r.__at = st.at;
+      r.__since = typeof st.px === "number" && st.px > 0 && typeof r.price === "number" ? +((r.price / st.px - 1) * 100).toFixed(2) : null;
+    }
+  } else view = D.rows.filter(r => {
     if (q && !textCols.some(c => String(r[c.key]??"").toLowerCase().includes(q))) return false;
     for (const [k,set] of cats) if (!asList(r[k]).some(v=>set.has(v))) return false;
     for (const [k,[a,b]] of ranges){
@@ -599,7 +644,7 @@ function run(){
     }
     return true;
   });
-  const sc = byKey[S.sort.key], dir = S.sort.dir;
+  const sc = byKey[S.sort.key] || (wlView && [SINCE, STARRED].find(c => c.key === S.sort.key)), dir = S.sort.dir;
   if (sc) view.sort((x,y) => {
     const a = isNum(sc)?val(x,sc):x[sc.key], b = isNum(sc)?val(y,sc):y[sc.key];
     const an = a==null||a==="", bn = b==null||b==="";
@@ -609,8 +654,14 @@ function run(){
   render(); save(K.last, S);
 }
 
-function render(){
+function visibleCols(){
   const cols = D.columns.filter(c => c.key==="ticker" || !hidden.has(c.key)).filter(c => !(c.key==="name" && D.hasName));
+  if (wlView) cols.splice(1, 0, SINCE, STARRED);
+  return cols;
+}
+
+function render(){
+  const cols = visibleCols();
   $("thead").innerHTML = cols.map(c => {
     const on = S.sort.key===c.key, arrow = on ? (S.sort.dir>0?"▲":"▼") : "";
     return `<th class="${isNum(c)?"":"t"} ${on?"on":""}" aria-sort="${on?(S.sort.dir>0?"ascending":"descending"):"none"}" ${c.code?`title="${esc(c.code)}"`:""}><button type="button" data-k="${esc(c.key)}">${esc(c.label)}<span aria-hidden="true">${arrow}</span></button></th>`;
@@ -618,11 +669,14 @@ function render(){
   const MAX = 1000;
   closePop();
   $("tbody").innerHTML = view.length ? view.slice(0,MAX).map((r,i) => "<tr>" + cols.map(c => {
-    if (c.key==="ticker") return `<td class="tk"><button type="button" class="tkb" data-i="${i}" aria-haspopup="dialog" aria-expanded="false" title="About ${esc(r.name||r.ticker)}"><b>${esc(r.ticker)}</b>${D.hasName&&r.name?`<small>${esc(r.name)}</small>`:""}</button></td>`;
+    if (c.key==="ticker"){ const on = !!stars[sk(r)];
+      return `<td class="tk"><div class="tkw"><button type="button" class="star" data-i="${i}" aria-pressed="${on}" aria-label="${on?"Remove":"Add"} ${esc(r.ticker)} ${on?"from":"to"} watchlist" title="${on?"Remove from":"Add to"} watchlist">${on?"★":"☆"}</button><button type="button" class="tkb" data-i="${i}" aria-haspopup="dialog" aria-expanded="false" title="About ${esc(r.name||r.ticker)}"><b>${esc(r.ticker)}</b>${D.hasName&&r.name?`<small>${esc(r.name)}</small>`:""}</button></div></td>`; }
+    if (c.fmt==="date") return `<td class="num">${r[c.key] ? esc(new Date(r[c.key]+"T12:00").toLocaleDateString([], {month:"short", day:"numeric", year:"numeric"})) : '<span class="muted">–</span>'}</td>`;
     if (c.fmt==="tags") return `<td class="t">${asList(r[c.key]).map(v=>`<span class="tag">${esc(v)}</span>`).join(" ")||'<span class="muted">–</span>'}</td>`;
     return isNum(c) ? `<td class="num">${fmtCell(c, r[c.key])}</td>` : `<td class="t" title="${esc(r[c.key]??"")}">${r[c.key]==null?'<span class="muted">–</span>':esc(r[c.key])}</td>`;
-  }).join("") + "</tr>").join("") : `<tr><td class="empty" colspan="${cols.length}">Nothing passes this screen. Loosen a filter.</td></tr>`;
-  $("count").textContent = `${view.length.toLocaleString()} of ${D.rows.length.toLocaleString()} match${view.length>MAX?` · showing first ${MAX}`:""}`;
+  }).join("") + "</tr>").join("") : `<tr><td class="empty" colspan="${cols.length}">${wlView ? "No starred stocks yet. Click the ☆ next to any ticker to add it to your watchlist." : "Nothing passes this screen. Loosen a filter."}</td></tr>`;
+  $("count").textContent = wlView ? `${view.length} starred stock${view.length===1?"":"s"}`
+    : `${view.length.toLocaleString()} of ${D.rows.length.toLocaleString()} match${view.length>MAX?` · showing first ${MAX}`:""}`;
   renderChips();
 }
 
@@ -690,6 +744,8 @@ function closePop(){
   popBtn = null;
 }
 $("tbody").addEventListener("click", e => {
+  const star = e.target.closest(".star");
+  if (star){ const r = view[+star.dataset.i]; if (r) toggleStar(r, star); return; }
   const btn = e.target.closest(".tkb"); if (!btn) return;
   if (btn === popBtn) closePop(); else openPop(btn);
 });
@@ -739,9 +795,13 @@ $("catFilters").addEventListener("change", resetSel);
 
 /* ---------- misc wiring ---------- */
 $("q").addEventListener("input", e => { S.q = e.target.value; run(); });
+$("wlBtn").onclick = () => setWlView(!wlView);
+// touching any filter (or picking a screen) leaves the watchlist and goes back to the screen
+["input","change"].forEach(t => document.querySelector("aside").addEventListener(t, () => { if (wlView) setWlView(false); }));
+$("resetBtn").addEventListener("click", () => { if (wlView) setWlView(false); });
 $("thead").addEventListener("click", e => {
   const b = e.target.closest("button[data-k]"); if (!b) return;
-  const k = b.dataset.k, c = D.columns.find(c=>c.key===k);
+  const k = b.dataset.k, c = D.columns.find(c=>c.key===k) || [SINCE, STARRED].find(c=>c.key===k);
   S.sort = S.sort.key===k ? {key:k,dir:-S.sort.dir} : {key:k,dir:isNum(c)?-1:1};
   run();
 });
@@ -755,12 +815,13 @@ $("clearBtn").onclick = () => {
   localStorage.removeItem(K.data); localStorage.removeItem(K.bridge); idb.del("data"); D=null; serverUp=false; showEmpty();
 };
 $("exportBtn").onclick = () => {
-  const cols = D.columns.filter(c => c.key==="ticker" || c.key==="name" || !hidden.has(c.key));
+  const cols = visibleCols();
+  if (D.hasName && !cols.some(c => c.key==="name")) cols.splice(1, 0, D.columns.find(c => c.key==="name"));
   const q = v => { v = Array.isArray(v) ? v.join("; ") : v; return v==null ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : String(v); };
   const csv = [cols.map(c=>q(c.label+(c.fmt==="bn"?" ($B)":c.fmt==="pct"?" (%)":""))).join(","), ...view.map(r=>cols.map(c=>q(r[c.key])).join(","))].join("\n");
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
-  a.download = `screen-${new Date().toISOString().slice(0,10)}.csv`; a.click();
+  a.download = `${wlView ? "watchlist" : "screen"}-${new Date().toISOString().slice(0,10)}.csv`; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
 };
 $("theme").onclick = () => {
