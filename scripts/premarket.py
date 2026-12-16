@@ -131,6 +131,9 @@ def quote(symbol: str, today: dt.date) -> dict:
     # so shift 6 hours before taking the date (23:00 -> 05:00 same day; 09:30 -> 15:30).
     closes = [(et_date(t + 6 * 3600), c) for t, c, _ in bars(daily)
               if c is not None and et_date(t + 6 * 3600) < today]
+    if symbol == "SLS":  # TEMP debug
+        print("DEBUG daily", [(t, dt.datetime.fromtimestamp(t, ET).isoformat(), c) for t, c, _ in bars(daily)][-4:],
+              {k: daily.get("meta", {}).get(k) for k in ("regularMarketTime", "gmtoffset", "exchangeTimezoneName")})
     if closes:
         q["prev_close_date"] = closes[-1][0].isoformat()
         q["prev_close"] = round(closes[-1][1], 4)
