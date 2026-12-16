@@ -1,0 +1,33 @@
+# Names for the morning premarket table (one ticker per line, Yahoo symbols).
+# Edit this list on GitHub to add or drop names. Lines starting with # are ignored.
+# Tickers from the HOLDINGS_CSV secret are added automatically (ticker only).
+SLS
+ANT
+PLTR
+RDDT
+PLAB
+IOT
+AMD
+SN
+FIX
+BE
+CLH
+ASML
+EME
+CMPR
+META
+UNH
+CHTR
+TDG
+WDC
+SFM
+AMZN
+OTIS
+SCHA
+MSFT
+AAPL
+PBR
+DLO
+TSM
+ROL
+NVDA

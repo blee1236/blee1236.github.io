@@ -1,0 +1,47 @@
+# Pulls premarket quotes for the watchlist (data/premarket_watchlist.txt + HOLDINGS_CSV tickers)
+# and commits data/premarket.json + premarket.html. The weekday morning markets email reads the JSON.
+# Only tickers, prices and % moves are published: nothing from HOLDINGS_CSV past the ticker column.
+name: Update premarket quotes
+
+on:
+  schedule:
+    # Every 30 min, Mon–Fri, 10:10–13:40 UTC = 5:10–8:40am New York in winter (6:10–9:40am in summer).
+    # Several runs because GitHub can start scheduled jobs late; the email goes out at 6:52am ET.
+    - cron: "10,40 10-13 * * 1-5"
+  workflow_dispatch: {} # run by hand from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: premarket
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch premarket quotes
+        env:
+          HOLDINGS_CSV: ${{ secrets.HOLDINGS_CSV }}
+        run: python scripts/premarket.py
+
+      - name: Commit if changed
+        run: |
+          git add data/premarket.json premarket.html
+          if git diff --cached --quiet -- data/premarket.json premarket.html; then
+            echo "No changes."
+            exit 0
+          fi
+          git config user.name "premarket-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update premarket quotes ($(date -u +%Y-%m-%dT%H:%MZ))"
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
+          git push
