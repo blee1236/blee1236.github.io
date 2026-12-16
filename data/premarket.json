@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-16T07:22:45-05:00",
+ "generated_at": "2026-12-16T07:23:54-05:00",
  "date": "2026-12-16",
  "source": "Yahoo Finance chart API (1-minute bars incl. pre-market); changes vs prior close",
  "count": 31,
@@ -22,16 +22,16 @@
   {
    "symbol": "ANT",
    "status": "premarket",
-   "name": "Anthropic, PBC",
+   "name": "Anthropic, PBC Class A Common Stock",
    "currency": "USD",
    "prev_close_date": "2026-12-14",
    "prev_close": 123.21,
    "prior_day_change_pct": 1.29,
-   "premarket_price": 134.5,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 134.3165,
+   "premarket_time": "2026-12-16T07:23-05:00",
    "premarket_volume": 0,
-   "premarket_change": 11.29,
-   "premarket_change_pct": 9.16
+   "premarket_change": 11.1065,
+   "premarket_change_pct": 9.01
   },
   {
    "symbol": "PLTR",
@@ -41,11 +41,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 175.89,
    "prior_day_change_pct": -2.19,
-   "premarket_price": 179.69,
+   "premarket_price": 179.8843,
    "premarket_time": "2026-12-16T07:22-05:00",
    "premarket_volume": 0,
-   "premarket_change": 3.8,
-   "premarket_change_pct": 2.16
+   "premarket_change": 3.9943,
+   "premarket_change_pct": 2.27
   },
   {
    "symbol": "RDDT",
@@ -92,11 +92,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 408.5,
    "prior_day_change_pct": -2.8,
-   "premarket_price": 429.9703,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 429.82,
+   "premarket_time": "2026-12-16T07:23-05:00",
    "premarket_volume": 0,
-   "premarket_change": 21.4703,
-   "premarket_change_pct": 5.26
+   "premarket_change": 21.32,
+   "premarket_change_pct": 5.22
   },
   {
    "symbol": "SN",
@@ -129,11 +129,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 176.65,
    "prior_day_change_pct": 0.4,
-   "premarket_price": 184.9,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 184.6,
+   "premarket_time": "2026-12-16T07:23-05:00",
    "premarket_volume": 0,
-   "premarket_change": 8.25,
-   "premarket_change_pct": 4.67
+   "premarket_change": 7.95,
+   "premarket_change_pct": 4.5
   },
   {
    "symbol": "CLH",
@@ -240,11 +240,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 315.35,
    "prior_day_change_pct": 3.77,
-   "premarket_price": 324.75,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 325.0,
+   "premarket_time": "2026-12-16T07:23-05:00",
    "premarket_volume": 0,
-   "premarket_change": 9.4,
-   "premarket_change_pct": 2.98
+   "premarket_change": 9.65,
+   "premarket_change_pct": 3.06
   },
   {
    "symbol": "SFM",
@@ -268,11 +268,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 253.28,
    "prior_day_change_pct": 0.35,
-   "premarket_price": 251.3023,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 251.23,
+   "premarket_time": "2026-12-16T07:23-05:00",
    "premarket_volume": 0,
-   "premarket_change": -1.9777,
-   "premarket_change_pct": -0.78
+   "premarket_change": -2.05,
+   "premarket_change_pct": -0.81
   },
   {
    "symbol": "OTIS",
@@ -300,11 +300,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 428.19,
    "prior_day_change_pct": -2.66,
-   "premarket_price": 424.455,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 424.6667,
+   "premarket_time": "2026-12-16T07:23-05:00",
    "premarket_volume": 0,
-   "premarket_change": -3.735,
-   "premarket_change_pct": -0.87
+   "premarket_change": -3.5233,
+   "premarket_change_pct": -0.82
   },
   {
    "symbol": "AAPL",
@@ -314,11 +314,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 332.67,
    "prior_day_change_pct": -1.77,
-   "premarket_price": 329.1459,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 329.0598,
+   "premarket_time": "2026-12-16T07:23-05:00",
    "premarket_volume": 0,
-   "premarket_change": -3.5241,
-   "premarket_change_pct": -1.06
+   "premarket_change": -3.6102,
+   "premarket_change_pct": -1.09
   },
   {
    "symbol": "PBR",
@@ -351,11 +351,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 323.2,
    "prior_day_change_pct": -2.35,
-   "premarket_price": 325.67,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 325.51,
+   "premarket_time": "2026-12-16T07:23-05:00",
    "premarket_volume": 0,
-   "premarket_change": 2.47,
-   "premarket_change_pct": 0.76
+   "premarket_change": 2.31,
+   "premarket_change_pct": 0.71
   },
   {
    "symbol": "ROL",
@@ -374,11 +374,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 123.62,
    "prior_day_change_pct": -3.07,
-   "premarket_price": 120.8075,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 120.86,
+   "premarket_time": "2026-12-16T07:24-05:00",
    "premarket_volume": 0,
-   "premarket_change": -2.8125,
-   "premarket_change_pct": -2.28
+   "premarket_change": -2.76,
+   "premarket_change_pct": -2.23
   },
   {
    "symbol": "TSLA",
@@ -388,11 +388,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 362.57,
    "prior_day_change_pct": 3.84,
-   "premarket_price": 370.52,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 370.5407,
+   "premarket_time": "2026-12-16T07:23-05:00",
    "premarket_volume": 0,
-   "premarket_change": 7.95,
-   "premarket_change_pct": 2.19
+   "premarket_change": 7.9707,
+   "premarket_change_pct": 2.2
   }
  ]
 }
