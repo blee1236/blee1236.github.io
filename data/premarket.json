@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-16T07:23:54-05:00",
+ "generated_at": "2026-12-16T07:25:40-05:00",
  "date": "2026-12-16",
  "source": "Yahoo Finance chart API (1-minute bars incl. pre-market); changes vs prior close",
  "count": 31,
@@ -13,25 +13,25 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 14.16,
    "prior_day_change_pct": -14.49,
-   "premarket_price": 11.67,
-   "premarket_time": "2026-12-16T07:20-05:00",
+   "premarket_price": 11.66,
+   "premarket_time": "2026-12-16T07:25-05:00",
    "premarket_volume": 0,
-   "premarket_change": -2.49,
-   "premarket_change_pct": -17.58
+   "premarket_change": -2.5,
+   "premarket_change_pct": -17.66
   },
   {
    "symbol": "ANT",
    "status": "premarket",
-   "name": "Anthropic, PBC Class A Common Stock",
+   "name": "Anthropic, PBC",
    "currency": "USD",
    "prev_close_date": "2026-12-14",
    "prev_close": 123.21,
    "prior_day_change_pct": 1.29,
-   "premarket_price": 134.3165,
-   "premarket_time": "2026-12-16T07:23-05:00",
+   "premarket_price": 134.35,
+   "premarket_time": "2026-12-16T07:25-05:00",
    "premarket_volume": 0,
-   "premarket_change": 11.1065,
-   "premarket_change_pct": 9.01
+   "premarket_change": 11.14,
+   "premarket_change_pct": 9.04
   },
   {
    "symbol": "PLTR",
@@ -41,11 +41,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 175.89,
    "prior_day_change_pct": -2.19,
-   "premarket_price": 179.8843,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 179.8,
+   "premarket_time": "2026-12-16T07:24-05:00",
    "premarket_volume": 0,
-   "premarket_change": 3.9943,
-   "premarket_change_pct": 2.27
+   "premarket_change": 3.91,
+   "premarket_change_pct": 2.22
   },
   {
    "symbol": "RDDT",
@@ -92,11 +92,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 408.5,
    "prior_day_change_pct": -2.8,
-   "premarket_price": 429.82,
-   "premarket_time": "2026-12-16T07:23-05:00",
+   "premarket_price": 430.85,
+   "premarket_time": "2026-12-16T07:25-05:00",
    "premarket_volume": 0,
-   "premarket_change": 21.32,
-   "premarket_change_pct": 5.22
+   "premarket_change": 22.35,
+   "premarket_change_pct": 5.47
   },
   {
    "symbol": "SN",
@@ -129,11 +129,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 176.65,
    "prior_day_change_pct": 0.4,
-   "premarket_price": 184.6,
-   "premarket_time": "2026-12-16T07:23-05:00",
+   "premarket_price": 184.8837,
+   "premarket_time": "2026-12-16T07:25-05:00",
    "premarket_volume": 0,
-   "premarket_change": 7.95,
-   "premarket_change_pct": 4.5
+   "premarket_change": 8.2337,
+   "premarket_change_pct": 4.66
   },
   {
    "symbol": "CLH",
@@ -152,11 +152,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 1271.5699,
    "prior_day_change_pct": -3.16,
-   "premarket_price": 1313.58,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 1313.0,
+   "premarket_time": "2026-12-16T07:24-05:00",
    "premarket_volume": 0,
-   "premarket_change": 42.0101,
-   "premarket_change_pct": 3.3
+   "premarket_change": 41.4301,
+   "premarket_change_pct": 3.26
   },
   {
    "symbol": "EME",
@@ -189,11 +189,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 659.14,
    "prior_day_change_pct": -4.1,
-   "premarket_price": 667.3,
-   "premarket_time": "2026-12-16T07:22-05:00",
+   "premarket_price": 667.25,
+   "premarket_time": "2026-12-16T07:25-05:00",
    "premarket_volume": 0,
-   "premarket_change": 8.16,
-   "premarket_change_pct": 1.24
+   "premarket_change": 8.11,
+   "premarket_change_pct": 1.23
   },
   {
    "symbol": "UNH",
@@ -203,11 +203,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 339.82,
    "prior_day_change_pct": -0.55,
-   "premarket_price": 337.71,
-   "premarket_time": "2026-12-16T07:21-05:00",
+   "premarket_price": 335.2475,
+   "premarket_time": "2026-12-16T07:24-05:00",
    "premarket_volume": 0,
-   "premarket_change": -2.11,
-   "premarket_change_pct": -0.62
+   "premarket_change": -4.5725,
+   "premarket_change_pct": -1.35
   },
   {
    "symbol": "CHTR",
@@ -240,11 +240,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 315.35,
    "prior_day_change_pct": 3.77,
-   "premarket_price": 325.0,
-   "premarket_time": "2026-12-16T07:23-05:00",
+   "premarket_price": 325.4692,
+   "premarket_time": "2026-12-16T07:25-05:00",
    "premarket_volume": 0,
-   "premarket_change": 9.65,
-   "premarket_change_pct": 3.06
+   "premarket_change": 10.1192,
+   "premarket_change_pct": 3.21
   },
   {
    "symbol": "SFM",
@@ -268,11 +268,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 253.28,
    "prior_day_change_pct": 0.35,
-   "premarket_price": 251.23,
-   "premarket_time": "2026-12-16T07:23-05:00",
+   "premarket_price": 251.3,
+   "premarket_time": "2026-12-16T07:25-05:00",
    "premarket_volume": 0,
-   "premarket_change": -2.05,
-   "premarket_change_pct": -0.81
+   "premarket_change": -1.98,
+   "premarket_change_pct": -0.78
   },
   {
    "symbol": "OTIS",
@@ -314,11 +314,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 332.67,
    "prior_day_change_pct": -1.77,
-   "premarket_price": 329.0598,
-   "premarket_time": "2026-12-16T07:23-05:00",
+   "premarket_price": 329.13,
+   "premarket_time": "2026-12-16T07:25-05:00",
    "premarket_volume": 0,
-   "premarket_change": -3.6102,
-   "premarket_change_pct": -1.09
+   "premarket_change": -3.54,
+   "premarket_change_pct": -1.06
   },
   {
    "symbol": "PBR",
@@ -374,10 +374,10 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 123.62,
    "prior_day_change_pct": -3.07,
-   "premarket_price": 120.86,
-   "premarket_time": "2026-12-16T07:24-05:00",
+   "premarket_price": 120.8688,
+   "premarket_time": "2026-12-16T07:25-05:00",
    "premarket_volume": 0,
-   "premarket_change": -2.76,
+   "premarket_change": -2.7512,
    "premarket_change_pct": -2.23
   },
   {
@@ -388,11 +388,11 @@
    "prev_close_date": "2026-12-14",
    "prev_close": 362.57,
    "prior_day_change_pct": 3.84,
-   "premarket_price": 370.5407,
-   "premarket_time": "2026-12-16T07:23-05:00",
+   "premarket_price": 370.84,
+   "premarket_time": "2026-12-16T07:24-05:00",
    "premarket_volume": 0,
-   "premarket_change": 7.9707,
-   "premarket_change_pct": 2.2
+   "premarket_change": 8.27,
+   "premarket_change_pct": 2.28
   }
  ]
 }
