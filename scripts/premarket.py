@@ -129,11 +129,24 @@ def quote(symbol: str, today: dt.date) -> dict:
     # Prior close and prior day's move: last two daily closes dated before today.
     # Yahoo stamps daily bars anywhere from ~23:00 ET the evening before to the 9:30 open,
     # so shift 6 hours before taking the date (23:00 -> 05:00 same day; 09:30 -> 15:30).
-    closes = [(et_date(t + 6 * 3600), c) for t, c, _ in bars(daily)
-              if c is not None and et_date(t + 6 * 3600) < today]
-    if symbol == "SLS":  # TEMP debug
-        print("DEBUG daily", [(t, dt.datetime.fromtimestamp(t, ET).isoformat(), c) for t, c, _ in bars(daily)][-4:],
-              {k: daily.get("meta", {}).get(k) for k in ("regularMarketTime", "gmtoffset", "exchangeTimezoneName")})
+    # Yahoo often leaves the latest daily bar's close empty until the next session, so fill it
+    # from the chart's regularMarketPrice (the official last close before the open), or else
+    # from the last regular-session 1-minute bar of that day.
+    by_day: dict[dt.date, float | None] = {}
+    for t, c, _ in bars(daily):
+        d = et_date(t + 6 * 3600)
+        if d < today:
+            by_day[d] = c
+    dmeta = daily.get("meta", {})
+    lp, lt = dmeta.get("regularMarketPrice"), dmeta.get("regularMarketTime")
+    if lp and lt and et_date(lt) < today:
+        by_day[et_date(lt)] = lp
+    for d, c in by_day.items():
+        if c is None:
+            last = [c2 for t2, c2, _ in bars(intra) if c2 is not None and et_date(t2) == d
+                    and dt.time(9, 30) <= dt.datetime.fromtimestamp(t2, ET).time() < dt.time(16, 0)]
+            by_day[d] = last[-1] if last else None
+    closes = sorted((d, c) for d, c in by_day.items() if c is not None)
     if closes:
         q["prev_close_date"] = closes[-1][0].isoformat()
         q["prev_close"] = round(closes[-1][1], 4)
