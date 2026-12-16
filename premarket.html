@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Premarket — Bennett Lee</title>
+  <meta name="robots" content="noindex">
+  <style>
+    :root { --columbia: #B9D9EB; --columbia-soft: #E6F1F8; --navy: #1D4F91; --deep: #0C2340; --bg: #F7FAFC;
+      --text: #1A2B3C; --muted: #55697D; --up: #0f7a45; --down: #b8232f; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.5; }
+    a { color: var(--navy); }
+    main { max-width: 1000px; margin: 0 auto; padding: 2rem 1.2rem 3rem; }
+    h1 { color: var(--deep); font-size: 1.8rem; }
+    .stamp { color: var(--muted); font-size: 0.9rem; margin: 0.3rem 0 1.2rem; }
+    .tablewrap { overflow-x: auto; background: #fff; border-radius: 14px; box-shadow: 0 2px 10px rgba(12,35,64,.07); }
+    table { border-collapse: collapse; width: 100%; min-width: 720px; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: 0.45rem 0.6rem; text-align: right; white-space: nowrap; border-bottom: 1px solid #E3EBF2; }
+    thead th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    thead th:first-child, tbody th { text-align: left; }
+    tbody th { color: var(--deep); }
+    .nm { font-size: 0.75rem; color: var(--muted); font-weight: 400; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+    .st { color: var(--muted); font-size: 0.82rem; text-align: left; }
+    .up { color: var(--up); } .down { color: var(--down); }
+    tbody tr:hover { background: var(--columbia-soft); }
+    .notes { color: var(--muted); font-size: 0.85rem; margin-top: 1rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Premarket watchlist</h1>
+    <p class="stamp">Updated Wed Dec 16, 2026 at 7:22 AM ET · 22 of 31 names have premarket trades ·
+      <a href="data/premarket.json">JSON</a></p>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th>Ticker</th><th>Pre last</th><th>Pre $ chg</th><th>Pre % chg</th><th>As of (ET)</th>
+          <th>Prior close</th><th>Prior day</th><th></th></tr></thead>
+        <tbody>
+<tr><th scope="row">ANT<div class="nm">Anthropic, PBC</div></th><td>134.50</td><td class="up">+11.29</td><td class="up"><b>+9.16%</b></td><td>07:22</td><td>123.21</td><td class="up">+1.29%</td><td class="st"></td></tr>
+<tr><th scope="row">AMD<div class="nm">Advanced Micro Devices, Inc.</div></th><td>429.97</td><td class="up">+21.47</td><td class="up"><b>+5.26%</b></td><td>07:22</td><td>408.50</td><td class="down">−2.80%</td><td class="st"></td></tr>
+<tr><th scope="row">BE<div class="nm">Bloom Energy Corporation</div></th><td>184.90</td><td class="up">+8.25</td><td class="up"><b>+4.67%</b></td><td>07:22</td><td>176.65</td><td class="up">+0.40%</td><td class="st"></td></tr>
+<tr><th scope="row">PLAB<div class="nm">Photronics, Inc.</div></th><td>19.55</td><td class="up">+0.80</td><td class="up"><b>+4.27%</b></td><td>06:51</td><td>18.75</td><td class="down">−4.48%</td><td class="st"></td></tr>
+<tr><th scope="row">FIX<div class="nm">Comfort Systems USA, Inc.</div></th><td>1,128.00</td><td class="up">+36.25</td><td class="up"><b>+3.32%</b></td><td>07:05</td><td>1,091.75</td><td class="down">−0.61%</td><td class="st"></td></tr>
+<tr><th scope="row">ASML<div class="nm">ASML Holding N.V.</div></th><td>1,313.58</td><td class="up">+42.01</td><td class="up"><b>+3.30%</b></td><td>07:22</td><td>1,271.57</td><td class="down">−3.16%</td><td class="st"></td></tr>
+<tr><th scope="row">WDC<div class="nm">Western Digital Corporation</div></th><td>324.75</td><td class="up">+9.40</td><td class="up"><b>+2.98%</b></td><td>07:22</td><td>315.35</td><td class="up">+3.77%</td><td class="st"></td></tr>
+<tr><th scope="row">RDDT<div class="nm">Reddit, Inc.</div></th><td>96.30</td><td class="up">+2.19</td><td class="up"><b>+2.33%</b></td><td>07:00</td><td>94.11</td><td class="down">−0.71%</td><td class="st"></td></tr>
+<tr><th scope="row">TSLA<div class="nm">Tesla, Inc.</div></th><td>370.52</td><td class="up">+7.95</td><td class="up"><b>+2.19%</b></td><td>07:22</td><td>362.57</td><td class="up">+3.84%</td><td class="st"></td></tr>
+<tr><th scope="row">PLTR<div class="nm">Palantir Technologies Inc.</div></th><td>179.69</td><td class="up">+3.80</td><td class="up"><b>+2.16%</b></td><td>07:22</td><td>175.89</td><td class="down">−2.19%</td><td class="st"></td></tr>
+<tr><th scope="row">META<div class="nm">Meta Platforms, Inc.</div></th><td>667.30</td><td class="up">+8.16</td><td class="up"><b>+1.24%</b></td><td>07:22</td><td>659.14</td><td class="down">−4.10%</td><td class="st"></td></tr>
+<tr><th scope="row">EME<div class="nm">EMCOR Group, Inc.</div></th><td>645.90</td><td class="up">+7.51</td><td class="up"><b>+1.18%</b></td><td>04:25</td><td>638.39</td><td class="down">−0.17%</td><td class="st"></td></tr>
+<tr><th scope="row">TSM<div class="nm">Taiwan Semiconductor Manufacturing Company Limited</div></th><td>325.67</td><td class="up">+2.47</td><td class="up"><b>+0.76%</b></td><td>07:22</td><td>323.20</td><td class="down">−2.35%</td><td class="st"></td></tr>
+<tr><th scope="row">CHTR<div class="nm">Charter Communications, Inc.</div></th><td>174.16</td><td class="down">−0.39</td><td class="down"><b>−0.22%</b></td><td>04:15</td><td>174.55</td><td class="down">−0.69%</td><td class="st"></td></tr>
+<tr><th scope="row">PBR<div class="nm">Petróleo Brasileiro S.A. - Petrobras</div></th><td>15.34</td><td class="down">−0.08</td><td class="down"><b>−0.52%</b></td><td>07:20</td><td>15.42</td><td class="down">−0.90%</td><td class="st"></td></tr>
+<tr><th scope="row">UNH<div class="nm">UnitedHealth Group Incorporated</div></th><td>337.71</td><td class="down">−2.11</td><td class="down"><b>−0.62%</b></td><td>07:21</td><td>339.82</td><td class="down">−0.55%</td><td class="st"></td></tr>
+<tr><th scope="row">AMZN<div class="nm">Amazon.com, Inc.</div></th><td>251.30</td><td class="down">−1.98</td><td class="down"><b>−0.78%</b></td><td>07:22</td><td>253.28</td><td class="up">+0.35%</td><td class="st"></td></tr>
+<tr><th scope="row">MSFT<div class="nm">Microsoft Corporation</div></th><td>424.45</td><td class="down">−3.73</td><td class="down"><b>−0.87%</b></td><td>07:22</td><td>428.19</td><td class="down">−2.66%</td><td class="st"></td></tr>
+<tr><th scope="row">AAPL<div class="nm">Apple Inc.</div></th><td>329.15</td><td class="down">−3.52</td><td class="down"><b>−1.06%</b></td><td>07:22</td><td>332.67</td><td class="down">−1.77%</td><td class="st"></td></tr>
+<tr><th scope="row">SFM<div class="nm">Sprouts Farmers Market, Inc.</div></th><td>47.90</td><td class="down">−0.68</td><td class="down"><b>−1.40%</b></td><td>06:43</td><td>48.58</td><td class="down">−0.94%</td><td class="st"></td></tr>
+<tr><th scope="row">NVDA<div class="nm">NVIDIA Corporation</div></th><td>120.81</td><td class="down">−2.81</td><td class="down"><b>−2.28%</b></td><td>07:22</td><td>123.62</td><td class="down">−3.07%</td><td class="st"></td></tr>
+<tr><th scope="row">SLS<div class="nm">SELLAS Life Sciences Group, Inc.</div></th><td>11.67</td><td class="down">−2.49</td><td class="down"><b>−17.58%</b></td><td>07:20</td><td>14.16</td><td class="down">−14.49%</td><td class="st"></td></tr>
+<tr><th scope="row">IOT<div class="nm">Samsara Inc.</div></th><td>—</td><td class="flat">—</td><td class="flat"><b>—</b></td><td>—</td><td>40.67</td><td class="down">−0.44%</td><td class="st">no premarket trades</td></tr>
+<tr><th scope="row">SN<div class="nm">SharkNinja, Inc.</div></th><td>—</td><td class="flat">—</td><td class="flat"><b>—</b></td><td>—</td><td>239.26</td><td class="down">−0.82%</td><td class="st">no premarket trades</td></tr>
+<tr><th scope="row">CLH<div class="nm">Clean Harbors, Inc.</div></th><td>—</td><td class="flat">—</td><td class="flat"><b>—</b></td><td>—</td><td>280.59</td><td class="down">−0.66%</td><td class="st">no premarket trades</td></tr>
+<tr><th scope="row">CMPR<div class="nm">Cimpress plc</div></th><td>—</td><td class="flat">—</td><td class="flat"><b>—</b></td><td>—</td><td>51.07</td><td class="up">+1.21%</td><td class="st">no premarket trades</td></tr>
+<tr><th scope="row">TDG<div class="nm">TransDigm Group Incorporated</div></th><td>—</td><td class="flat">—</td><td class="flat"><b>—</b></td><td>—</td><td>1,257.28</td><td class="down">−2.21%</td><td class="st">no premarket trades</td></tr>
+<tr><th scope="row">OTIS<div class="nm">Otis Worldwide Corporation</div></th><td>—</td><td class="flat">—</td><td class="flat"><b>—</b></td><td>—</td><td>69.82</td><td class="down">−1.59%</td><td class="st">no premarket trades</td></tr>
+<tr><th scope="row">SCHA<div class="nm">Schwab U.S. Small-Cap ETF</div></th><td>—</td><td class="flat">—</td><td class="flat"><b>—</b></td><td>—</td><td>30.93</td><td class="down">−0.99%</td><td class="st">no premarket trades</td></tr>
+<tr><th scope="row">DLO<div class="nm">DLocal Limited</div></th><td>—</td><td class="flat">—</td><td class="flat"><b>—</b></td><td>—</td><td>12.31</td><td class="down">−1.20%</td><td class="st">no premarket trades</td></tr>
+<tr><th scope="row">ROL<div class="nm">Rollins, Inc.</div></th><td>—</td><td class="flat">—</td><td class="flat"><b>—</b></td><td>—</td><td>37.79</td><td class="up">+1.42%</td><td class="st">no premarket trades</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="notes">Changes are vs the prior regular-session close. Prices from Yahoo Finance and may be delayed.
+      Not investment advice.</p>
+  </main>
+</body>
+</html>
