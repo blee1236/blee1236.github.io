@@ -127,7 +127,10 @@ def quote(symbol: str, today: dt.date) -> dict:
     q["currency"] = meta.get("currency")
 
     # Prior close and prior day's move: last two daily closes dated before today.
-    closes = [(et_date(t), c) for t, c, _ in bars(daily) if c is not None and et_date(t) < today]
+    # Yahoo stamps daily bars anywhere from ~23:00 ET the evening before to the 9:30 open,
+    # so shift 6 hours before taking the date (23:00 -> 05:00 same day; 09:30 -> 15:30).
+    closes = [(et_date(t + 6 * 3600), c) for t, c, _ in bars(daily)
+              if c is not None and et_date(t + 6 * 3600) < today]
     if closes:
         q["prev_close_date"] = closes[-1][0].isoformat()
         q["prev_close"] = round(closes[-1][1], 4)
